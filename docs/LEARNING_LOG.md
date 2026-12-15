@@ -133,3 +133,38 @@ models.py ──makemigrations──▶ migration files ──migrate──▶ t
 ```
 - `showmigrations` lists them: `[ ]` not applied, `[X]` applied. Running it proved Django can connect to the DB.
 - **We did not run `migrate` yet, on purpose:** Django recommends defining a **custom User model before the first migrate**. Switching later breaks every table that references users. CivicProof's users need `role` and `phone`, so the `accounts` app comes first.
+
+---
+
+## Step 5: The `accounts` app and a custom User model
+
+**Command:** `python manage.py startapp accounts` created the app's skeleton:
+| File | Role |
+|---|---|
+| `models.py` | Data structures (become database tables) |
+| `admin.py` | What appears in the Django admin panel |
+| `views.py` | Request handlers (API endpoints later) |
+| `apps.py` | App configuration |
+| `tests.py` | Automated tests |
+| `migrations/` | Generated migration files for this app |
+
+**`accounts/models.py`**: `class User(AbstractUser)`
+- **Inheritance:** `AbstractUser` already gives username, names, email, hashed password, is_staff/is_superuser/is_active, date_joined, last_login. We only add our own fields.
+- `role`: a `CharField` with `TextChoices` (`citizen` / `authority` / `admin`), defaulting to citizen. Each choice has a stored value (`'citizen'`) and a human label (`'Citizen'`); `get_role_display()` returns the label.
+- `email`: redefined with `unique=True` (no two accounts share an email).
+- `phone`: optional (`blank=True`).
+- `__str__`: how a user is shown as text (e.g. in the admin: `ram (Citizen)`).
+
+**`accounts/admin.py`**: registers User in the admin panel by extending Django's `UserAdmin` (keeps password hashing and the forms). It adds role/phone to the forms, plus list columns and filters.
+
+**`config/settings.py`**:
+- added `'accounts'` to `INSTALLED_APPS` (Django ignores apps not listed there)
+- `AUTH_USER_MODEL = 'accounts.User'` tells Django to use our User everywhere instead of the built-in one
+
+**First migrations:**
+- `python manage.py makemigrations accounts` → wrote `accounts/migrations/0001_initial.py` ("Create model User")
+- `python manage.py migrate` → ran every pending migration (Django's built-in apps + ours) and created the tables in PostgreSQL
+- Migration files **are committed to Git**: they are the history of the database structure, and Render runs the same ones on deploy.
+
+**Superuser:** `python manage.py createsuperuser` creates an account that can log in to the admin panel at http://127.0.0.1:8000/admin/.
+`is_superuser` (Django's admin power) is separate from our `role` field (CivicProof's business role), so the superuser's role is set to Administrator by hand in the admin panel.
