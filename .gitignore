@@ -13,3 +13,6 @@ dist/
 # Editor / OS
 .vscode/
 .DS_Store
+
+# Local SQLite database (we use PostgreSQL)
+db.sqlite3
