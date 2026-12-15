@@ -1,9 +1,18 @@
 from django.db.models import Q
 from django.http import Http404
-from rest_framework import mixins, viewsets
+from rest_framework import mixins, permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
 
-from .models import Issue
-from .serializers import IssueCreateSerializer, IssueDetailSerializer, IssueListSerializer
+from .models import Issue, IssueImage
+from .serializers import (
+    ImageUploadSerializer, IssueCreateSerializer, IssueDetailSerializer, IssueImageSerializer, IssueListSerializer,
+)
+from .uploads import upload_image
+
+MAX_PHOTOS_PER_ISSUE = 5
 
 
 class IssueViewSet(mixins.ListModelMixin,
@@ -53,3 +62,19 @@ class IssueViewSet(mixins.ListModelMixin,
             return self.get_queryset().get(pk=int(raw))
         except Issue.DoesNotExist:
             raise Http404
+
+    @action(detail=True, methods=['post'], parser_classes=[MultiPartParser],
+            permission_classes=[permissions.IsAuthenticated])
+    def images(self, request, pk=None):
+        """POST /api/issues/CP-00042/images/ (multipart, field "image"): add a photo to your own report."""
+        issue = self.get_object()
+        if issue.reporter_id != request.user.id:
+            raise PermissionDenied('Only the person who reported this issue can add report photos.')
+        if issue.images.count() >= MAX_PHOTOS_PER_ISSUE:
+            raise ValidationError({'image': [f'An issue can have at most {MAX_PHOTOS_PER_ISSUE} photos.']})
+
+        serializer = ImageUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        url = upload_image(serializer.validated_data['image'], folder='issues')
+        image = IssueImage.objects.create(issue=issue, image_url=url, uploaded_by=request.user)
+        return Response(IssueImageSerializer(image).data, status=status.HTTP_201_CREATED)

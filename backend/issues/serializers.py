@@ -2,6 +2,7 @@ from django.db import transaction
 from rest_framework import serializers
 
 from .models import Issue, IssueImage, IssueUpdate
+from .uploads import validate_image
 
 # Rough bounding box around Nepal: reject pins dropped in the ocean by mistake
 NEPAL_LAT = (26.3, 30.5)
@@ -12,6 +13,12 @@ class IssueImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = IssueImage
         fields = ('id', 'image_url', 'uploaded_at')
+
+
+class ImageUploadSerializer(serializers.Serializer):
+    """Validates a multipart upload with one field: image."""
+
+    image = serializers.ImageField(validators=[validate_image])
 
 
 class IssueUpdateSerializer(serializers.ModelSerializer):

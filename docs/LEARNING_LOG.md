@@ -518,3 +518,75 @@ Trade-off: any script on the page could read them, so the app must never inject 
 The login page lists the demo accounts for judges.
 
 **Tests:** build + lint clean ✅. Backend: refresh with a valid token → 200 new `access`; with garbage → 401; the new access token works on `/me/` ✅
+
+---
+
+## Step 10: Reporting an issue: map (Leaflet + OpenStreetMap) and photos (Cloudinary)
+
+### Backend: photo upload endpoint
+**Packages:** `cloudinary` 1.48 (Cloudinary's Python SDK), `pillow` 13 (image library; Django's `ImageField` uses it to check a file really is an image).
+
+**Concept: why uploads go through Django.** Uploading to Cloudinary needs the **API secret**. Secrets must never reach the browser,
+so the browser sends the file to Django, Django checks it and forwards it to Cloudinary, and the database stores **only the URL**.
+```
+Browser ──multipart file──▶ Django (checks: logged in? owner? real image? size?) ──▶ Cloudinary ──▶ https URL ──▶ IssueImage row
+```
+
+**Configuration:** one env var, `CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>` in `backend/.env`; the SDK reads it automatically.
+
+**`issues/uploads.py`:**
+- `validate_image()`: max 8 MB; JPEG/PNG/WebP only
+- `upload_image(file, folder)`: uploads to `civicproof/<folder>`, shrinks to max 1600×1600 (`crop: 'limit'` never enlarges), stores as JPEG, returns `secure_url` (https)
+- `UploadUnavailable` (HTTP **503**): a clear error if `CLOUDINARY_URL` isn't set, instead of a crash
+- Cloudinary errors are turned into a normal API error
+
+**Endpoint: a custom ViewSet action.**
+```python
+@action(detail=True, methods=['post'], parser_classes=[MultiPartParser], permission_classes=[IsAuthenticated])
+def images(self, request, pk=None): ...
+```
+- `@action(detail=True)` adds an extra URL to one object: `POST /api/issues/CP-00042/images/`; the router creates it automatically
+- `MultiPartParser` accepts `multipart/form-data` (files can't be sent as JSON)
+- Rules: must be logged in (401), must be **the reporter** (403 `PermissionDenied`), max 5 photos per issue (400)
+- `ImageUploadSerializer` with `serializers.ImageField(validators=[validate_image])`: Pillow opens the file, so a text file renamed `.jpg` is rejected
+
+**Tests (Cloudinary mocked with `unittest.mock.patch`, so no real upload or account was needed):**
+1. not logged in → 401 ✅  2. not the reporter → 403 ✅  3. fake image → 400 "Upload a valid image" ✅
+4. no `CLOUDINARY_URL` → 503 with a clear message ✅  5. success → 201, URL saved, folder `civicproof/issues`, appears as the feed thumbnail ✅
+**Mocking** = temporarily replacing a real function with a fake one in a test, so tests don't depend on outside services.
+
+### Frontend: report form
+**Packages:** `leaflet` 1.9 (the map engine), `react-leaflet` 5 (React components for Leaflet), `@types/leaflet` (TypeScript types, dev only).
+
+**Concept: map tiles.** The map is made of 256×256 px images ("tiles") for each zoom level, downloaded from
+`https://tile.openstreetmap.org/{z}/{x}/{y}.png`. OpenStreetMap is free but **requires the attribution** ("© OpenStreetMap contributors").
+Leaflet needs its own CSS (`leaflet/dist/leaflet.css`), or the tiles appear scrambled.
+
+**`components/LocationPicker.tsx`:**
+- `<MapContainer center zoom maxBounds>` + `<TileLayer url attribution>`: the map, kept inside Nepal (`NEPAL_BOUNDS`), centred on Bharatpur
+- `useMapEvents({ click })` in a small child component: map hooks only work **inside** `<MapContainer>`
+- `<CircleMarker>`: the red pin (drawn as a vector, so no marker image files are needed; Leaflet's default icon images break with bundlers)
+- `ref={setMap}` gives the Leaflet map object, used for `map.flyTo()`
+- **"Use my location"**: `navigator.geolocation.getCurrentPosition()` (browser GPS API; the user must allow it; it only works on `localhost` or https)
+- Shared constants moved to `lib/map.ts` (fixes the "fast refresh only works when a file only exports components" lint warning)
+
+**`components/PhotoPicker.tsx`:**
+- A hidden `<input type="file" multiple accept=…>` opened by a styled button (`inputRef.current?.click()`)
+- Previews: `URL.createObjectURL(file)` makes a temporary local URL; `URL.revokeObjectURL()` frees it when removed
+- URLs are created in the **event handler**, not in `useMemo` + effect cleanup: in development, React StrictMode runs effects twice, which would revoke them too early
+- Client-side checks (size/type/max 5) for instant feedback; the backend checks again (never trust the client)
+
+**`pages/ReportIssuePage.tsx`: the submit sequence:**
+1. `createIssue()` (JSON). Coordinates are sent with `toFixed(6)`, because the backend allows max 6 decimals (more would be a 400 error)
+2. upload each photo with `uploadIssueImage()` (`FormData`, where Axios sets the multipart header automatically); a failed photo doesn't lose the report
+3. `navigate('/issues/CP-…', { state: { notice } })`: the case page shows a green "Thank you!" banner read from `useLocation().state`
+- The button shows progress ("Uploading photo 2 of 3…") and all fields are disabled while submitting
+
+**Routing:** `/report` is wrapped in `<RequireAuth>`; the header has a **Report issue** button (logged-out users go to login, then come back).
+
+**Concept: code splitting with `React.lazy`.** `lazy(() => import('./pages/ReportIssuePage'))` puts that page (and Leaflet) in a
+**separate file** that downloads only when the page opens; `<Suspense fallback>` shows a spinner meanwhile.
+The build output went from one 500+ kB file (with a size warning) to `index.js` 347 kB + `ReportIssuePage.js` 160 kB.
+
+**Small fix:** Tailwind's editor plugin suggested `-left-6.25` instead of the arbitrary value `-left-[25px]`. Tailwind v4 accepts any
+multiple of 0.25 on the spacing scale (6.25 × 4 px = 25 px).

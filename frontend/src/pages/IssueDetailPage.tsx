@@ -1,5 +1,5 @@
-import { ArrowLeft, Building2, MapPin, User } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { ArrowLeft, Building2, CheckCircle2, MapPin, User } from 'lucide-react'
+import { Link, useLocation, useParams } from 'react-router'
 import { getIssue } from '../api/issues'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
@@ -9,6 +9,8 @@ import { formatDate } from '../lib/labels'
 export function IssueDetailPage() {
   const { caseId = '' } = useParams() // from the URL /issues/:caseId
   const { data: issue, error, reload } = useApi(caseId, () => getIssue(caseId))
+  // A message passed by the previous page, e.g. "Thank you! Your report is public as CP-00007."
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
 
   if (error) return <ErrorBox message={error} onRetry={reload} />
   if (!issue) return <Loading text="Loading case…" />
@@ -18,6 +20,12 @@ export function IssueDetailPage() {
       <Link to="/" className="inline-flex items-center gap-1 text-sm text-brand-600 hover:underline">
         <ArrowLeft className="h-4 w-4" aria-hidden /> All issues
       </Link>
+
+      {notice && (
+        <p className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> {notice}
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left: the report */}
@@ -75,7 +83,7 @@ export function IssueDetailPage() {
           <ol className="relative space-y-5 border-l border-slate-200 pl-5">
             {issue.timeline.map((event) => (
               <li key={event.id} className="relative">
-                <span className="absolute top-1.5 -left-[25px] h-2.5 w-2.5 rounded-full bg-brand-500 ring-4 ring-white" aria-hidden />
+                <span className="absolute top-1.5 -left-6.25 h-2.5 w-2.5 rounded-full bg-brand-500 ring-4 ring-white" aria-hidden />
                 <StatusBadge status={event.new_status} label={event.new_status_label} />
                 {event.note && <p className="mt-1 text-sm text-slate-700">{event.note}</p>}
                 <p className="mt-1 text-xs text-slate-500">

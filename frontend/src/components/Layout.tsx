@@ -1,4 +1,4 @@
-import { LogOut, ShieldCheck, UserCircle } from 'lucide-react'
+import { LogOut, PlusCircle, ShieldCheck, UserCircle } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { ROLE_LABELS } from '../lib/labels'
@@ -29,6 +29,10 @@ export function Layout() {
 
           <nav className="flex items-center gap-1">
             <NavLink to="/" end className={navClass}>Issues</NavLink>
+            {/* Logged-out visitors are sent to log in first, then come back here */}
+            <Link to="/report" className="ml-1 flex items-center gap-1 rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+              <PlusCircle className="h-4 w-4" aria-hidden /> Report issue
+            </Link>
             {user ? (
               <>
                 <span className="ml-2 hidden items-center gap-1.5 text-sm text-slate-600 sm:flex">
@@ -43,9 +47,7 @@ export function Layout() {
             ) : (
               <>
                 <NavLink to="/login" className={navClass}>Log in</NavLink>
-                <Link to="/register" className="ml-1 rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">
-                  Sign up
-                </Link>
+                <NavLink to="/register" className={navClass}>Sign up</NavLink>
               </>
             )}
           </nav>
