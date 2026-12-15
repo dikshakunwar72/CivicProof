@@ -99,6 +99,9 @@ class IssueImage(models.Model):
     image_url = models.URLField(max_length=500)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    # Only for photos taken from elsewhere (e.g. freely licensed demo photos): who took it, under what licence
+    credit = models.CharField(max_length=300, blank=True)
+    credit_url = models.URLField(max_length=500, blank=True)
 
     def __str__(self):
         return f'Image for {self.issue.case_id}'

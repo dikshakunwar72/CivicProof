@@ -15,7 +15,7 @@ NEPAL_LNG = (80.0, 88.3)
 class IssueImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = IssueImage
-        fields = ('id', 'image_url', 'uploaded_at')
+        fields = ('id', 'image_url', 'uploaded_at', 'credit', 'credit_url')
 
 
 class DepartmentSerializer(serializers.ModelSerializer):

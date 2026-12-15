@@ -45,11 +45,20 @@ export function IssueDetailPage() {
           <p className="whitespace-pre-line text-slate-700">{issue.description}</p>
 
           {issue.images.length > 0 && (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {issue.images.map((img) => (
-                <a key={img.id} href={img.image_url} target="_blank" rel="noreferrer">
-                  <img src={img.image_url} alt="Report photo" className="h-32 w-full rounded-md object-cover" />
-                </a>
+                <figure key={img.id} className="space-y-1">
+                  <a href={img.image_url} target="_blank" rel="noreferrer">
+                    <img src={img.image_url} alt="Report photo" className="h-48 w-full rounded-md object-cover" />
+                  </a>
+                  {img.credit && (
+                    <figcaption className="text-[11px] leading-tight text-slate-500">
+                      {img.credit_url
+                        ? <a href={img.credit_url} target="_blank" rel="noreferrer" className="hover:underline">{img.credit}</a>
+                        : img.credit}
+                    </figcaption>
+                  )}
+                </figure>
               ))}
             </div>
           )}

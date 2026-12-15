@@ -702,3 +702,32 @@ Result: a case reported 18 days ago with events spread over the following days.
 Before resetting, the existing issues were listed to make sure no user-created reports would be deleted.
 
 **Small changes:** departments are listed sorted by municipality, and the assign dropdown shows "City · Department". The footer now says "across Nepal".
+
+---
+
+## Step 11c: Real photos instead of drawings
+
+**Request:** demo photos should be **real photographs**, not drawings. `issues/demo_images.py` (the Pillow drawings) was deleted, and the 21 drawn images were removed from Cloudinary (`cloudinary.api.delete_resources_by_prefix('civicproof/demo/issue-')`).
+
+**Source: Wikimedia Commons**, a library of freely licensed media, with many photos taken in Nepal.
+- Licences used: **CC0** (no conditions), **CC BY** (credit the author), **CC BY-SA** (credit + share alike). All allow reuse **with credit**.
+- Searched through the public **Commons API** (`action=query&generator=categorymembers`), e.g. categories "Waste in Nepal", "Floods in Nepal", "Potholes"
+- Hit **HTTP 429 Too Many Requests** (rate limiting) at first, then fixed it with a descriptive `User-Agent`, pauses between requests, and retry-with-backoff
+- Downloaded small previews and **looked at each one** before using it. Rejected: wrong subject (birds), a readable car number plate, a close-up of a schoolgirl's face, blurry shots.
+
+**Chosen (15 photos, `issues/demo_photos.py`):** potholes (×4, one with a bus for the highway case), a dark street at night, a fallen streetlight,
+**the 2019 Biratnagar flood** (used for the Biratnagar drain case), an open drain, an open sewer, buckets queued for water,
+**garbage in Nepal** (×2), **Bagmati and Bishnumati riverbank waste** (Kathmandu), and a **Kathmandu mobile public toilet**.
+Plus one "patched pothole" photo kept for the completion-evidence step. Four issues have no photo (realistic: not every report has one).
+
+**Honest credits:** new fields on `IssueImage`, `credit` and `credit_url` (migration `0002`).
+Each demo photo stores e.g. *"Illustrative photo: Sandeep Raut / Wikimedia Commons, CC BY-SA 4.0"* with a link to its Commons page.
+The case page shows it under the photo (`<figure>` + `<figcaption>`). "Illustrative" makes clear the photo shows the *kind* of problem;
+the reports themselves are fictional demo content.
+
+**Seeding photos (`_cloudinary_copy`):**
+1. `cloudinary.api.resource('civicproof/demo/<key>')`: if already uploaded, reuse it (no re-download on later runs)
+2. otherwise download from Commons (with `User-Agent`, 2 s pause) → upload the bytes to Cloudinary (max 1600 px, JPEG) → save the URL
+3. a failed photo prints a warning instead of stopping the seed
+
+Result: 16 issues, **15 real photos, all with credits** ✅; 11 tests pass; build clean.

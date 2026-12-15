@@ -1,26 +1,34 @@
-"""Fill the database with realistic demo data from cities all over Nepal.
+﻿"""Fill the database with realistic demo data from cities all over Nepal.
 
 Usage:
     python manage.py seed_demo              add demo data (skips if it already exists)
     python manage.py seed_demo --reset      delete the demo issues and create them again
-    python manage.py seed_demo --no-photos  skip generating/uploading demo photos
+    python manage.py seed_demo --no-photos  skip demo photos
 
-Everything here is clearly demo content: the photos are drawn illustrations
-labelled "CivicProof demo image", and the accounts use the .example domain.
+Photos are real, freely licensed photos from Wikimedia Commons (see
+issues/demo_photos.py), stored with photographer + licence credit. The reports
+themselves are fictional demo content; accounts use the .example domain.
 """
 import io
 import random
+import time
+import urllib.request
 from datetime import timedelta
 
+import cloudinary.api
+import cloudinary.exceptions
 import cloudinary.uploader
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
-from issues.demo_images import make_demo_image
+from issues.demo_photos import PHOTOS
 from issues.models import Department, Issue, IssueImage, IssueUpdate
 from issues.uploads import configure_cloudinary
+
+# Wikimedia asks automated clients to identify themselves and not hammer their servers
+USER_AGENT = 'CivicProofDemoSeeder/1.0 (hackathon demo)'
 
 DEMO_PASSWORD = 'CivicProof@2026'
 
@@ -59,58 +67,58 @@ ISSUES = [
     # title, description, category, city, area, days ago, photos, story
     ('Dangerous pothole near Chaubiskothi chowk',
      'A deep pothole in the middle lane. Motorbikes swerve suddenly to avoid it, especially at night.',
-     'road', 'Bharatpur', 'Ward 10, Chaubiskothi', 18, 2,
+     'road', 'Bharatpur', 'Ward 10, Chaubiskothi', 18, ['pothole_bike', 'pothole_gravel'],
      [REVIEW, ASSIGN, START, CLAIM,
       ('disputed', 'Filled only on one side; a large hole is still there near the divider.', 'neighbour', 30)]),
     ('Potholes all along the Koteshwor–Tinkune stretch',
      'Several potholes have opened up after the monsoon. Traffic slows to a crawl at peak hours.',
-     'road', 'Kathmandu', 'Ward 32, Koteshwor', 24, 2,
+     'road', 'Kathmandu', 'Ward 32, Koteshwor', 24, ['pothole_plastic'],
      [REVIEW, ASSIGN, START, CLAIM, ('verified', 'Drove through today: the road is smooth now. Thank you!', 'reporter', 40)]),
     ('Streetlights off on Lakeside road',
      'Around eight streetlights between Barahi Chowk and Basundhara Park have been off for two weeks. Tourists and locals walk here at night.',
-     'streetlight', 'Pokhara', 'Ward 6, Lakeside', 12, 1, [REVIEW, ASSIGN, START]),
+     'streetlight', 'Pokhara', 'Ward 6, Lakeside', 12, ['fallen_streetlight'], [REVIEW, ASSIGN, START]),
     ('Blocked drain flooding the lane after rain',
      'The drain is full of plastic waste, and water reaches the doorsteps every time it rains.',
-     'drainage', 'Biratnagar', 'Ward 4, Traffic Chowk', 21, 2,
+     'drainage', 'Biratnagar', 'Ward 4, Traffic Chowk', 21, ['flood_biratnagar'],
      [REVIEW, ASSIGN, START, CLAIM, ('verified', 'Checked after yesterday\'s rain: no flooding at all.', 'reporter', 50)]),
     ('No drinking water supply for 4 days',
      'Taps in our tole have been dry since Sunday. Many households depend on this line.',
-     'water', 'Lalitpur', 'Ward 9, Kupondole', 5, 1, [REVIEW, ASSIGN]),
+     'water', 'Lalitpur', 'Ward 9, Kupondole', 5, ['water_buckets'], [REVIEW, ASSIGN]),
     ('Garbage pile next to the school gate',
      'Garbage has not been collected for over a week and is right beside the school entrance.',
-     'waste', 'Butwal', 'Ward 11, Golpark', 3, 2, [REVIEW]),
+     'waste', 'Butwal', 'Ward 11, Golpark', 3, ['garbage_wall', 'garbage_kathmandu'], [REVIEW]),
     ('Broken swing and bench in the public park',
      'The swing chain is broken and the bench has exposed nails, which is dangerous for children.',
-     'public_facility', 'Bhaktapur', 'Ward 2, Siddha Pokhari', 9, 1, [REVIEW, ASSIGN, START]),
+     'public_facility', 'Bhaktapur', 'Ward 2, Siddha Pokhari', 9, [], [REVIEW, ASSIGN, START]),
     ('Road caved in near Bhanu Chowk',
      'Part of the road surface has sunk about half a metre. A rickshaw almost tipped over yesterday.',
-     'road', 'Dharan', 'Ward 8, Bhanu Chowk', 2, 1, []),
+     'road', 'Dharan', 'Ward 8, Bhanu Chowk', 2, [], []),
     ('Open drain without cover on the main footpath',
      'An uncovered drain runs along the footpath. An elderly man fell in last week.',
-     'drainage', 'Birgunj', 'Ward 3, Ghantaghar', 6, 1, [REVIEW, ASSIGN, START]),
+     'drainage', 'Birgunj', 'Ward 3, Ghantaghar', 6, ['open_drain'], [REVIEW, ASSIGN, START]),
     ('Market area streetlights flicker and go off',
      'The lights near the vegetable market flicker all evening and then go out. Shops close early because of it.',
-     'streetlight', 'Janakpur', 'Ward 4, Janaki Mandir area', 4, 1, [REVIEW]),
+     'streetlight', 'Janakpur', 'Ward 4, Janaki Mandir area', 4, [], [REVIEW]),
     ('Waste dumped on the riverbank',
      'Trucks are dumping waste on the riverbank. The smell reaches the nearby houses.',
-     'waste', 'Hetauda', 'Ward 5, Rapti bridge', 15, 2,
+     'waste', 'Hetauda', 'Ward 5, Rapti bridge', 15, ['riverbank_bagmati', 'riverbank_bishnumati'],
      [REVIEW, ASSIGN, START, CLAIM]),
     ('Leaking water pipe wasting water for weeks',
      'A main pipe has been leaking on the roadside for weeks. The road is always wet and slippery.',
-     'water', 'Nepalgunj', 'Ward 1, Dhamboji', 1, 1, []),
+     'water', 'Nepalgunj', 'Ward 1, Dhamboji', 1, [], []),
     ('Potholes on the highway section through town',
      'The East-West Highway section inside town has many potholes. Buses swerve into the other lane.',
-     'road', 'Itahari', 'Ward 6, Itahari Chowk', 11, 1, [REVIEW, ASSIGN, START]),
+     'road', 'Itahari', 'Ward 6, Itahari Chowk', 11, ['pothole_bus'], [REVIEW, ASSIGN, START]),
     ('Public toilet locked and broken',
      'The only public toilet at the bus park is locked, and the door is broken.',
-     'public_facility', 'Dhangadhi', 'Ward 2, Bus Park', 8, 1,
+     'public_facility', 'Dhangadhi', 'Ward 2, Bus Park', 8, ['mobile_toilet'],
      [REVIEW, ('rejected', 'This toilet is managed by the private bus park operator, not the municipality. Forwarded to them.', 'officer', 30)]),
     ('Dark stretch with no streetlights near the hospital',
      'The road to the provincial hospital has no working lights, so patients and families walk in the dark.',
-     'streetlight', 'Birendranagar', 'Ward 6, Hospital road', 0, 1, []),
+     'streetlight', 'Birendranagar', 'Ward 6, Hospital road', 0, ['dark_street'], []),
     ('Drain overflowing into the temple square',
      'Sewage overflows into the square every morning. Devotees have to step through dirty water.',
-     'drainage', 'Kathmandu', 'Ward 20, Teku', 7, 1, [REVIEW, ASSIGN]),
+     'drainage', 'Kathmandu', 'Ward 20, Teku', 7, ['open_sewer'], [REVIEW, ASSIGN]),
 ]
 
 
@@ -141,7 +149,7 @@ class Command(BaseCommand):
 
         now = timezone.now()
         rnd = random.Random(42)  # fixed seed → the same demo data every time
-        for i, (title, desc, cat, city, area, days_ago, n_photos, story) in enumerate(ISSUES):
+        for i, (title, desc, cat, city, area, days_ago, photo_keys, story) in enumerate(ISSUES):
             reporter = citizens[i % len(citizens)]
             officer = officers[i % len(officers)]
             neighbour = citizens[(i + 1) % len(citizens)]
@@ -177,14 +185,12 @@ class Command(BaseCommand):
                 Issue.objects.filter(pk=issue.pk).update(created_at=created, updated_at=when)
 
             if photos:
-                for n in range(n_photos):
-                    image = make_demo_image(cat, f'{area}, {city}', seed=i * 10 + n)
-                    result = cloudinary.uploader.upload(
-                        io.BytesIO(image), public_id=f'civicproof/demo/issue-{i + 1:02d}-{n + 1}', overwrite=True,
-                        resource_type='image',
-                    )
-                    IssueImage.objects.create(issue=issue, image_url=result['secure_url'], uploaded_by=reporter)
-                    IssueImage.objects.filter(issue=issue).update(uploaded_at=created)
+                for key in photo_keys:
+                    url = self._cloudinary_copy(key)
+                    if url:
+                        IssueImage.objects.create(issue=issue, image_url=url, uploaded_by=reporter,
+                                                  credit=PHOTOS[key]['credit'], credit_url=PHOTOS[key]['credit_url'])
+                IssueImage.objects.filter(issue=issue).update(uploaded_at=created)
 
             self.stdout.write(f'  {issue.case_id}  {city:<14} {issue.get_status_display():<30} {title[:45]}')
 
@@ -194,6 +200,26 @@ class Command(BaseCommand):
             f'  citizens:  {", ".join(u for u, _, _ in CITIZENS)}\n'
             f'  authority: {", ".join(u for u, _, _ in OFFICERS)}'
         ))
+
+    def _cloudinary_copy(self, key):
+        """Copy a demo photo into our Cloudinary account once, and reuse it on later runs."""
+        public_id = f'civicproof/demo/{key}'
+        try:  # already uploaded on a previous run? then don't download it again
+            return cloudinary.api.resource(public_id)['secure_url']
+        except cloudinary.exceptions.NotFound:
+            pass
+        try:
+            req = urllib.request.Request(PHOTOS[key]['url'], headers={'User-Agent': USER_AGENT})
+            data = urllib.request.urlopen(req, timeout=60).read()
+            time.sleep(2)  # be polite to Wikimedia's servers
+            result = cloudinary.uploader.upload(
+                io.BytesIO(data), public_id=public_id, overwrite=True, resource_type='image',
+                transformation=[{'width': 1600, 'height': 1600, 'crop': 'limit'}], format='jpg',
+            )
+            return result['secure_url']
+        except Exception as exc:  # one failed photo shouldn't stop the whole seed
+            self.stdout.write(self.style.WARNING(f'  could not copy photo {key}: {exc}'))
+            return None
 
     def _user(self, username, first, last, role):
         user, created = User.objects.get_or_create(

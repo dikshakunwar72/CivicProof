@@ -54,6 +54,9 @@ export interface IssueImage {
   id: number
   image_url: string
   uploaded_at: string
+  /** Set for photos from elsewhere (e.g. demo photos): photographer + licence */
+  credit: string
+  credit_url: string
 }
 
 export interface TimelineEvent {
