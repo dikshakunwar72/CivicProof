@@ -86,3 +86,50 @@ Repo: https://github.com/dikshakunwar72/CivicProof
 - Naming the settings folder `config` makes its job obvious (otherwise it would be `civicproof/civicproof/`).
 - **Project vs app:** the *project* (`config/`) is the whole site, and there is only one. *Apps* are feature areas with their own models, views and URLs. Planned apps: `accounts` (users, roles), `issues` (issues, images, timeline), `verification` (evidence, citizen verify/dispute).
 - `runserver` is for development only, never production.
+
+**Lesson learned:** `runserver` silently created `db.sqlite3` (Django's default database file), and `git add .` committed it.
+Fix: `git rm --cached backend/db.sqlite3` (stops tracking it but keeps the file) and add `db.sqlite3` to `.gitignore`.
+Takeaway: check `git status` before committing, so you know what `git add .` is about to include.
+
+---
+
+## Step 4: Connect Django to PostgreSQL
+
+**Packages installed:**
+| Package | Purpose |
+|---|---|
+| `psycopg[binary]` 3.3 | The driver that lets Python talk to PostgreSQL |
+| `python-dotenv` 1.2 | Loads values from a `.env` file into environment variables |
+
+**`requirements.txt`**: created with `pip freeze > requirements.txt`. It lists exact package versions, so another computer (or Render) can run `pip install -r requirements.txt` and get the same set.
+Re-run `pip freeze` every time a package is installed.
+
+**Changes in `config/settings.py`:**
+- `load_dotenv(BASE_DIR / '.env')` reads `backend/.env` at startup
+- `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` come from environment variables, not hard-coded
+- `DATABASES` switched from SQLite to PostgreSQL (`django.db.backends.postgresql`), with name/user/password/host/port from `.env`
+- `TIME_ZONE = 'Asia/Kathmandu'`
+
+**Env files:**
+| File | In Git? | Purpose |
+|---|---|---|
+| `backend/.env.example` | Yes | Template with fake values: shows which settings are needed |
+| `backend/.env` | **No** | Real secrets: newly generated `SECRET_KEY` and DB password |
+
+Because the old secret key was pushed to GitHub in Step 3, a new one was generated for `.env`, which makes the leaked one useless.
+
+**Resetting a forgotten PostgreSQL password:**
+1. `pg_hba.conf` (in `C:\Program Files\PostgreSQL\18\data`) controls how clients log in: `scram-sha-256` = password required, `trust` = no password.
+2. Back it up, temporarily switch the rules to `trust`, and get PostgreSQL to reload its config.
+3. Set a new password safely with `psql -U postgres -h localhost -c "\password postgres"` (prompts with hidden input, keeps the password out of history).
+4. Restore the original file, reload, and **check** that password-less login is rejected.
+Note: Windows services and `C:\Program Files` need an Administrator terminal ("Run as administrator").
+
+**Creating the database:** `createdb.exe -U postgres civicproof` (PostgreSQL = the building, a database = one room per project).
+
+**Migrations (concept):**
+```
+models.py ──makemigrations──▶ migration files ──migrate──▶ tables in PostgreSQL
+```
+- `showmigrations` lists them: `[ ]` not applied, `[X]` applied. Running it proved Django can connect to the DB.
+- **We did not run `migrate` yet, on purpose:** Django recommends defining a **custom User model before the first migrate**. Switching later breaks every table that references users. CivicProof's users need `role` and `phone`, so the `accounts` app comes first.
