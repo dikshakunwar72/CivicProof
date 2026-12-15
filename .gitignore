@@ -1,0 +1,15 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Secrets: never commit these
+.env
+
+# Node / React
+node_modules/
+dist/
+
+# Editor / OS
+.vscode/
+.DS_Store
