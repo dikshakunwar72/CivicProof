@@ -168,3 +168,80 @@ models.py ──makemigrations──▶ migration files ──migrate──▶ t
 
 **Superuser:** `python manage.py createsuperuser` creates an account that can log in to the admin panel at http://127.0.0.1:8000/admin/.
 `is_superuser` (Django's admin power) is separate from our `role` field (CivicProof's business role), so the superuser's role is set to Administrator by hand in the admin panel.
+
+**Changing the role:** either in the admin (Users → click the username → scroll to the "CivicProof" section → Role → Save;
+direct link `http://127.0.0.1:8000/admin/accounts/user/1/change/`), or with the **Django ORM**:
+```powershell
+python manage.py shell -c "from accounts.models import User; User.objects.filter(username='admin').update(role='admin')"
+```
+- `manage.py shell` = Python with the project loaded
+- `User.objects` = the manager (gateway to the table); `.filter(...)` finds rows; `.update(...)` saves changes
+- The ORM turns Python into SQL: `UPDATE accounts_user SET role='admin' WHERE username='admin';`
+
+---
+
+## Step 6: Django REST Framework + JWT login
+
+**Packages:**
+| Package | Purpose |
+|---|---|
+| `djangorestframework` 3.18 | Tools for building JSON APIs on top of Django |
+| `djangorestframework-simplejwt` 5.5 | Creates and checks JWT tokens |
+| `django-cors-headers` 4.9 | Lets the React app (another address) call the API from the browser |
+
+**Concept: how JWT login works**
+```
+1. POST /api/auth/login/ {username, password}
+2. Django checks the password → returns { access, refresh }
+3. Frontend sends every request with the header:  Authorization: Bearer <access>
+4. Django verifies the token's signature (made with SECRET_KEY) → knows who the user is
+5. Access token expires after 30 min → POST /api/auth/refresh/ {refresh} → new access token (refresh lasts 7 days)
+```
+- A JWT has three parts, `header.payload.signature`. The payload is **readable by anyone** (base64, not encrypted), so never put secrets in it.
+  It **can't be changed**, though: editing it breaks the signature. Our payload carries `user_id`, `username`, `role`, `exp` (expiry).
+- The server doesn't store sessions: the token itself proves identity ("stateless").
+
+**Concept: CORS.** Browsers block a page at one address (React, `localhost:5173`) from calling an API at another (`localhost:8000`)
+unless the API says it's allowed. `CORS_ALLOWED_ORIGINS` is that list. `CorsMiddleware` must be first in `MIDDLEWARE`.
+
+**`settings.py` additions:**
+- `INSTALLED_APPS`: `rest_framework`, `corsheaders`
+- `REST_FRAMEWORK`: JWT is the authentication method; default permission `IsAuthenticatedOrReadOnly` (anyone can read, you must be logged in to change things; this suits a public issue feed)
+- `SIMPLE_JWT`: access 30 min, refresh 7 days, update `last_login` on login
+- `CORS_ALLOWED_ORIGINS` from `.env` (default `http://localhost:5173`, Vite's dev address)
+
+**The three API layers (the DRF pattern used for every feature):**
+| Layer | File | Job |
+|---|---|---|
+| Serializer | `accounts/serializers.py` | Converts model ⇄ JSON and **validates** input |
+| View | `accounts/views.py` | Handles the request: who may call it, which serializer, what to return |
+| URL | `accounts/urls.py` + `config/urls.py` | Maps an address to a view |
+
+**Serializers:**
+- `UserSerializer`: user → JSON; `role` is read-only (users can't promote themselves); never includes the password
+- `RegisterSerializer`: `password` is `write_only` and checked by Django's password validators; `create()` uses `create_user()` (which **hashes** the password) and always sets `role=citizen`
+- `CivicProofTokenSerializer`: adds `username` and `role` to the JWT payload
+
+**Views (generic class-based views):**
+- `RegisterView(CreateAPIView)` with `AllowAny`
+- `LoginView(TokenObtainPairView)` using our token serializer
+- `MeView(RetrieveUpdateAPIView)` with `IsAuthenticated`; `get_object()` returns `request.user`
+
+**Endpoints:**
+| Method | URL | Who | Does |
+|---|---|---|---|
+| POST | `/api/auth/register/` | anyone | create a citizen account |
+| POST | `/api/auth/login/` | anyone | get access + refresh tokens |
+| POST | `/api/auth/refresh/` | holder of refresh token | get a new access token |
+| GET/PATCH | `/api/auth/me/` | logged-in user | view / edit own profile |
+
+`include('accounts.urls')` in `config/urls.py` plugs the app's URLs in under `api/auth/`.
+
+**Test results (DRF's `APIClient`):**
+1. Register → **201 Created**. Sending `"role": "admin"` was **ignored**: the account became a citizen ✅
+2. Weak password `123` → **400 Bad Request** with three clear error messages ✅
+3. `/me/` without a token → **401 Unauthorized** ✅
+4. Login → **200** with `access` + `refresh`; the payload contains `username` and `role` ✅
+5. `/me/` with `Authorization: Bearer <token>` → **200** with the profile ✅
+
+HTTP status codes to remember: 200 OK, 201 Created, 400 bad input, 401 not logged in, 403 logged in but not allowed, 404 not found.
