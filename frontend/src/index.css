@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+/* CivicProof brand colours, usable as e.g. bg-brand-600, text-brand-700 */
+@theme {
+  --color-brand-50: #eef8fb;
+  --color-brand-100: #d5eef5;
+  --color-brand-500: #1c7d99;
+  --color-brand-600: #176a83;
+  --color-brand-700: #13566b;
+  --color-brand-900: #0c2f42;
+}
+
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}

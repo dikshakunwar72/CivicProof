@@ -1,0 +1,41 @@
+import type { Category, Status } from '../types'
+
+export const CATEGORIES: { value: Category; label: string }[] = [
+  { value: 'road', label: 'Road / pothole' },
+  { value: 'streetlight', label: 'Streetlight' },
+  { value: 'drainage', label: 'Drainage / sewage' },
+  { value: 'water', label: 'Water supply' },
+  { value: 'waste', label: 'Waste / garbage' },
+  { value: 'public_facility', label: 'Public facility' },
+  { value: 'other', label: 'Other' },
+]
+
+export const STATUSES: { value: Status; label: string }[] = [
+  { value: 'submitted', label: 'Submitted' },
+  { value: 'under_review', label: 'Under review' },
+  { value: 'assigned', label: 'Assigned' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'awaiting_verification', label: 'Awaiting verification' },
+  { value: 'disputed', label: 'Disputed' },
+  { value: 'verified', label: 'Verified resolved' },
+  { value: 'rejected', label: 'Rejected' },
+]
+
+// Tailwind classes per status. Full class names must appear in the code,
+// because Tailwind only generates CSS for class names it can find.
+export const STATUS_STYLES: Record<Status, string> = {
+  submitted: 'bg-slate-100 text-slate-700 ring-slate-300',
+  under_review: 'bg-sky-50 text-sky-700 ring-sky-200',
+  assigned: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
+  in_progress: 'bg-amber-50 text-amber-800 ring-amber-200',
+  awaiting_verification: 'bg-violet-50 text-violet-700 ring-violet-200',
+  disputed: 'bg-red-50 text-red-700 ring-red-200',
+  verified: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  rejected: 'bg-zinc-100 text-zinc-500 ring-zinc-300',
+}
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  })
+}

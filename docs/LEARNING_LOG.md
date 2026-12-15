@@ -366,3 +366,98 @@ Serializer techniques used:
 11. PUT → 405 ✅
 
 **Not done yet:** photo upload (comes with the Cloudinary step) and status changes by authorities (the authority workflow step).
+
+---
+
+## Step 8: Frontend setup (React + Vite + TypeScript + Tailwind) and the first screens
+
+**Creating the project:**
+```powershell
+npm create vite@latest frontend -- --template react-ts --no-interactive   # scaffold React + TypeScript
+cd frontend
+npm install                                                               # install what package.json lists
+npm install tailwindcss @tailwindcss/vite axios react-router lucide-react
+```
+Versions: React 19, Vite 8, TypeScript 7, Tailwind 4, React Router 8, Axios 1, Lucide.
+
+**Concept: npm vs pip.** Same idea, different language:
+| Python | JavaScript |
+|---|---|
+| `pip install x` | `npm install x` |
+| `requirements.txt` | `package.json` (what you asked for) + `package-lock.json` (exact versions of everything) |
+| `venv/` | `node_modules/` (never committed) |
+| `python manage.py runserver` | `npm run dev` (scripts are defined in `package.json` → `"scripts"`) |
+
+**Concept: what Vite does.** Browsers can't run TypeScript or JSX directly. Vite translates them on the fly during development
+(`npm run dev`, with instant reload on save = HMR) and bundles everything into plain, optimised files for production (`npm run build` → `dist/`).
+`npm run build` also runs `tsc`, the TypeScript type checker, so type errors stop the build.
+
+**Tailwind v4 setup:** `tailwindcss()` added to `plugins` in `vite.config.ts`, and `@import "tailwindcss";` in `src/index.css`.
+- Utility classes go straight on elements: `className="rounded-lg bg-white p-4 text-sm"`
+- `@theme { --color-brand-600: … }` defines our own colour names → `bg-brand-600`, `text-brand-700`
+- Tailwind only generates CSS for class names it **finds written in the code**, so class names must be complete strings (see `STATUS_STYLES`), never built like `` `bg-${color}-50` ``
+- Responsive prefixes: `sm:` `lg:` apply from that screen width up (mobile-first)
+
+**Frontend environment variables:** `frontend/.env.local` → `VITE_API_URL=http://127.0.0.1:8000/api`.
+Only variables starting with `VITE_` reach the browser code (`import.meta.env.VITE_API_URL`). **Everything in the frontend is public**, so never put secrets there.
+`*.local` is in Vite's `.gitignore`; `.env.example` is the committed template.
+
+**Folder structure (`frontend/src/`):**
+| Path | Purpose |
+|---|---|
+| `main.tsx` | Entry point: mounts `<App/>` inside `<BrowserRouter>` into `<div id="root">` |
+| `App.tsx` | Route table: URL → page |
+| `types.ts` | TypeScript interfaces matching the API's JSON (`IssueSummary`, `IssueDetail`, `TimelineEvent`…) |
+| `api/client.ts` | One shared Axios instance (`baseURL`) + `errorMessage()` turning errors into readable text |
+| `api/issues.ts` | `listIssues(filters)`, `getIssue(caseId)`: the only place that knows the issue URLs |
+| `lib/labels.ts` | Category/status lists, status colours, date formatting |
+| `lib/hooks.ts` | Custom hooks `useApi` and `useDebounced` |
+| `components/` | Reusable pieces: `Layout`, `StatusBadge`, `Loading`/`ErrorBox`/`Empty` |
+| `pages/` | Whole screens: `IssueFeedPage`, `IssueDetailPage`, `NotFoundPage` |
+
+**Concept: TypeScript interfaces mirror the serializers.** `IssueDetail extends IssueSummary` just like `IssueDetailSerializer(IssueListSerializer)`.
+Union types (`type Status = 'submitted' | 'in_progress' | …`) mean a typo like `'in-progress'` becomes a compile error.
+Decimals arrive as **strings** (`"27.683420"`), because DRF keeps them exact.
+
+**Concept: React Router (declarative mode).**
+- `<BrowserRouter>` watches the address bar; `<Routes>`/`<Route path=… element=…>` pick the page
+- A **layout route** (`<Route element={<Layout/>}>` with child routes) wraps every page in the header/footer; the child page appears where `Layout` renders `<Outlet/>`
+- `index` = the parent's own URL (`/`); `path="issues/:caseId"` → `useParams()` gives `{ caseId: 'CP-00003' }`; `path="*"` = anything else (404)
+- `<Link to=…>` navigates **without reloading the page** (that's what makes it a single-page app); `<NavLink>` also knows if it's active
+
+**Concept: components, props, state, effects.**
+- Component = function returning JSX; **props** = its inputs (`<StatusBadge status=… label=…/>`), typed with an `interface Props`
+- **State** (`useState`) = data that, when changed, re-renders the component (e.g. `filters`)
+- **Effect** (`useEffect`) = sync with something outside React (the API, a timer). Its cleanup function runs before the next effect / on unmount.
+- Lists: `issues.map(issue => <li key={issue.id}>…)`, where `key` lets React track items
+
+**Custom hooks (`lib/hooks.ts`):**
+- `useApi(key, fetcher)` → `{ data, error, loading, reload }`. Refetches when `key` changes. `loading` is **derived** (stored result's key ≠ current key) instead of set by hand.
+  This also fixed a linter warning about calling `setState` synchronously inside an effect. A `cancelled` flag ignores slow, outdated responses (race conditions).
+- `useDebounced(value, 250)` waits until typing pauses before searching (one request instead of one per keystroke).
+
+**Every data screen handles 4 states:** loading → error (with "Try again") → empty → data.
+
+**Screens built:**
+- **Issue feed (`/`)**: search box, category and status filters, cards with case ID, status badge, category, area, date
+- **Case page (`/issues/CP-00003`)**: description, photos, location, reporter, responsible department, and the **public timeline** (who changed what, when, and why)
+- **404 page**
+
+**Demo data: a custom management command.** `backend/issues/management/commands/seed_demo.py` (the `management/` and `commands/` folders need `__init__.py`).
+- `python manage.py seed_demo` creates 4 Bharatpur departments, 3 demo users and 6 issues at different stages (one disputed, one verified, …), using `change_status()` so timelines are real
+- It is **idempotent**: running it twice doesn't duplicate data; `--reset` recreates the demo issues
+- `get_or_create()` = fetch if it exists, else create; `set_password()` hashes passwords
+- Demo logins (password `CivicProof@2026`): `citizen1`, `citizen2` (citizens), `officer` (authority)
+
+**End-to-end check (both servers running):**
+- `GET /api/issues/` with `Origin: http://localhost:5173` → 200, 6 issues, header `Access-Control-Allow-Origin: http://localhost:5173` ✅
+- Same request from `Origin: http://evil.example` → **no** CORS header, so the browser would block it ✅
+- `npm run build` (type check + bundle) and `npm run lint` (oxlint) → clean ✅
+
+**Running the app from now on (two terminals):**
+```powershell
+# Terminal 1: backend
+cd backend; .\venv\Scripts\Activate.ps1; python manage.py runserver
+# Terminal 2: frontend
+cd frontend; npm run dev        # → http://localhost:5173
+```
