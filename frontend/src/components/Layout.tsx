@@ -1,5 +1,7 @@
-import { ShieldCheck } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { LogOut, ShieldCheck, UserCircle } from 'lucide-react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { useAuth } from '../auth/AuthContext'
+import { ROLE_LABELS } from '../lib/labels'
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-3 py-2 text-sm font-medium ${
@@ -8,18 +10,44 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 
 /** The frame around every page: header + navigation, then the current page in <Outlet />. */
 export function Layout() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    logout()
+    navigate('/')
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Link to="/" className="flex items-center gap-2 text-brand-900">
             <ShieldCheck className="h-7 w-7 text-brand-600" aria-hidden />
             <span className="text-lg font-bold tracking-tight">CivicProof</span>
           </Link>
+
           <nav className="flex items-center gap-1">
-            <NavLink to="/" end className={navClass}>
-              Issues
-            </NavLink>
+            <NavLink to="/" end className={navClass}>Issues</NavLink>
+            {user ? (
+              <>
+                <span className="ml-2 hidden items-center gap-1.5 text-sm text-slate-600 sm:flex">
+                  <UserCircle className="h-5 w-5 text-slate-400" aria-hidden />
+                  {user.first_name || user.username}
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">{ROLE_LABELS[user.role]}</span>
+                </span>
+                <button onClick={handleLogout} className="ml-1 flex items-center gap-1 rounded-md px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
+                  <LogOut className="h-4 w-4" aria-hidden /> Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <NavLink to="/login" className={navClass}>Log in</NavLink>
+                <Link to="/register" className="ml-1 rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+                  Sign up
+                </Link>
+              </>
+            )}
           </nav>
         </div>
       </header>

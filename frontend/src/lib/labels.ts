@@ -1,4 +1,10 @@
-import type { Category, Status } from '../types'
+import type { Category, Role, Status } from '../types'
+
+export const ROLE_LABELS: Record<Role, string> = {
+  citizen: 'Citizen',
+  authority: 'Authority',
+  admin: 'Admin',
+}
 
 export const CATEGORIES: { value: Category; label: string }[] = [
   { value: 'road', label: 'Road / pothole' },

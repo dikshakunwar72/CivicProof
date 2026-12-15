@@ -22,6 +22,16 @@ export type Status =
 
 export type Role = 'citizen' | 'authority' | 'admin'
 
+export interface User {
+  id: number
+  username: string
+  email: string
+  first_name: string
+  last_name: string
+  phone: string
+  role: Role
+}
+
 export interface IssueSummary {
   id: number
   case_id: string

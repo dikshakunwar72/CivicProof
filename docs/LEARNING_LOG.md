@@ -461,3 +461,60 @@ cd backend; .\venv\Scripts\Activate.ps1; python manage.py runserver
 # Terminal 2: frontend
 cd frontend; npm run dev        # → http://localhost:5173
 ```
+
+**Gotcha: "Found another Vite dev process for this project".** Only one program can listen on a port, and Vite 8 also
+refuses to start a second dev server for the same project. The servers Claude had left running in the background were still holding them, so they were stopped.
+Find who holds a port: `Get-NetTCPConnection -LocalPort 5173 -State Listen | Select-Object OwningProcess` (PID = process ID).
+
+---
+
+## Step 9: Login and sign-up in the frontend
+
+**New files:**
+| File | Purpose |
+|---|---|
+| `api/auth.ts` | `login()`, `register()`, `fetchMe()` |
+| `api/client.ts` | now also stores tokens and has two **interceptors** |
+| `auth/AuthContext.ts` | the context + `useAuth()` hook |
+| `auth/AuthProvider.tsx` | holds the logged-in user and provides login/register/logout |
+| `auth/RequireAuth.tsx` | wrapper that sends logged-out users to `/login` (optionally checks role) |
+| `components/Form.tsx` | shared `Field`, `FormError`, button/input styles |
+| `pages/LoginPage.tsx`, `pages/RegisterPage.tsx` | the forms |
+
+**Where tokens live:** `localStorage` (keys `civicproof.access`, `civicproof.refresh`), so you stay logged in after a reload.
+Trade-off: any script on the page could read them, so the app must never inject untrusted HTML. React escapes text by default, which protects against this.
+
+**Concept: Axios interceptors** are functions that run on *every* request/response.
+1. **Request interceptor:** adds `Authorization: Bearer <access>` automatically, so pages never deal with tokens.
+2. **Response interceptor:** on **401** (access token expired after 30 min):
+   - call `/auth/refresh/` with the refresh token → new access token
+   - **repeat the original request** (`_retried` flag prevents infinite loops)
+   - parallel 401s share **one** refresh promise (`refreshing ??= …`)
+   - if refresh fails (refresh token expired after 7 days) → clear tokens → `onSessionExpired()` logs the user out
+   - login/register calls are skipped (a 401 there just means a wrong password)
+   - the refresh call uses plain `axios`, not `api`, so it doesn't trigger the interceptors itself
+
+**Concept: React Context.** Data many components need (the current user) without passing props through every level.
+- `createContext()` creates it, `<AuthContext value={…}>` provides it (React 19 syntax), and `use(AuthContext)` reads it (wrapped in `useAuth()`)
+- `<AuthProvider>` wraps `<App/>` in `main.tsx`, so every page can call `useAuth()`
+- On page load, if a token is saved, `fetchMe()` restores the user (`checking` is true meanwhile)
+- `useCallback` / `useMemo` keep functions/objects stable between renders, so consumers don't re-render needlessly
+- Context and hook live in a `.ts` file, the component in a `.tsx` file (fast refresh works best when component files export only components)
+
+**Login flow:** `login()` → save tokens → `fetchMe()` → `setUser()` → navigate back to where the user came from (`location.state.from`, set by `RequireAuth`).
+**Register flow:** `register()` → automatically `login()` with the same credentials.
+
+**Forms in React (controlled inputs):** `value={state}` + `onChange={e => setState(e.target.value)}`.
+- `e.preventDefault()` in `onSubmit` stops the browser's full-page submit
+- One handler for many fields: `setForm(f => ({ ...f, [e.target.name]: e.target.value }))`
+- `submitting` state disables the button and shows a spinner (prevents double submits)
+- `autoComplete` attributes let password managers fill the forms; `<label htmlFor>` links labels to inputs (accessibility)
+- Backend validation messages (weak password, username taken) are shown via `errorMessage()`
+
+**`RequireAuth` (route guard):** `<Navigate to="/login" state={{ from }} />` if logged out; a permission message if the role doesn't match.
+⚠️ It only **hides** screens. Real security is the **backend's** permission checks, because anyone can call the API directly.
+
+**Header:** shows "Log in / Sign up" when logged out; name + role badge + "Log out" when logged in.
+The login page lists the demo accounts for judges.
+
+**Tests:** build + lint clean ✅. Backend: refresh with a valid token → 200 new `access`; with garbage → 401; the new access token works on `/me/` ✅
