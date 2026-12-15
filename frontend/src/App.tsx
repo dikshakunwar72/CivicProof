@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { Layout } from './components/Layout'
 import { Loading } from './components/States'
+import { DashboardPage } from './pages/DashboardPage'
 import { IssueDetailPage } from './pages/IssueDetailPage'
 import { IssueFeedPage } from './pages/IssueFeedPage'
 import { LoginPage } from './pages/LoginPage'
@@ -22,6 +23,7 @@ export default function App() {
           <Route index element={<IssueFeedPage />} />
           <Route path="issues/:caseId" element={<IssueDetailPage />} />
           <Route path="report" element={<RequireAuth><ReportIssuePage /></RequireAuth>} />
+          <Route path="dashboard" element={<RequireAuth roles={['authority', 'admin']}><DashboardPage /></RequireAuth>} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
           <Route path="*" element={<NotFoundPage />} />

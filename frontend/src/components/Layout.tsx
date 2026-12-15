@@ -29,6 +29,9 @@ export function Layout() {
 
           <nav className="flex items-center gap-1">
             <NavLink to="/" end className={navClass}>Issues</NavLink>
+            {(user?.role === 'authority' || user?.role === 'admin') && (
+              <NavLink to="/dashboard" className={navClass}>Dashboard</NavLink>
+            )}
             {/* Logged-out visitors are sent to log in first, then come back here */}
             <Link to="/report" className="ml-1 flex items-center gap-1 rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">
               <PlusCircle className="h-4 w-4" aria-hidden /> Report issue

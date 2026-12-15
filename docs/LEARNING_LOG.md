@@ -602,5 +602,68 @@ Leaflet needs its own CSS (`leaflet/dist/leaflet.css`), or the tiles appear scra
 **separate file** that downloads only when the page opens; `<Suspense fallback>` shows a spinner meanwhile.
 The build output went from one 500+ kB file (with a size warning) to `index.js` 347 kB + `ReportIssuePage.js` 160 kB.
 
-**Small fix:** Tailwind's editor plugin suggested `-left-6.25` instead of the arbitrary value `-left-[25px]`. Tailwind v4 accepts any
+**Small fix (Step 10):** Tailwind's editor plugin suggested `-left-6.25` instead of the arbitrary value `-left-[25px]`. Tailwind v4 accepts any
 multiple of 0.25 on the spacing scale (6.25 × 4 px = 25 px).
+
+---
+
+## Step 11: Authority workflow (blueprint Day 4)
+
+### Backend
+**`issues/workflow.py`: the lifecycle rules in ONE place**
+```
+submitted → under_review → assigned → in_progress → awaiting_verification → verified
+    └──────────┴──→ rejected               ↑                    └──→ disputed ─┘ (authority follows up → in_progress)
+```
+- `AUTHORITY_TRANSITIONS`: a dictionary "from status → allowed next statuses" (a **state machine**)
+- Authorities can **never** set `verified` or `disputed` (only citizens can, in the next step), so nobody can mark their own work as verified
+- `in_progress → awaiting_verification` happens only by submitting completion evidence (next step)
+- `assigned` is reached only through the **assign** action, so we always know *who* is responsible
+- `NOTE_REQUIRED = {rejected}`: rejecting needs a public reason
+- `allowed_status_changes(issue, user)`: used by the API **and** sent to the frontend, so buttons and rules can never disagree
+
+**`accounts/permissions.py`: `IsAuthorityStaff`**, a custom DRF permission class: `has_permission()` returns True only for role authority/admin.
+Logged-out → 401, logged-in citizen → 403.
+
+**New endpoints:**
+| Method | URL | Who | Body / effect |
+|---|---|---|---|
+| POST | `/api/issues/<id>/status/` | authority | `{status, note}`: validated against the state machine → `change_status()` → timeline event |
+| POST | `/api/issues/<id>/assign/` | authority | `{department, assigned_to?, note}`: sets responsibility; `submitted/under_review → assigned`; otherwise logs a "reassigned" event without changing status |
+| GET | `/api/issues/stats/` | anyone | `{total, by_status: {...}}` counts (same filters as the feed) |
+| GET | `/api/departments/` | anyone | departments list (read-only ViewSet) |
+| GET | `/api/auth/staff/` | authority | staff who can be assigned |
+| GET | `/api/issues/?department=<id>&assigned_to=me` | | new feed filters |
+
+**Techniques:**
+- `@action(detail=True, url_path='status')` on a method named `change_status` (a method named `status` would shadow DRF's `status` module and confuse readers)
+- **Serializer context**: `StatusChangeSerializer(data=..., context={'issue': issue, 'request': request})` lets `validate()` check the rules against the current issue and user
+- `PrimaryKeyRelatedField(queryset=...)` turns an id into an object, and the queryset limits valid choices (only active staff can be assigned)
+- `SerializerMethodField`s `available_status_changes` and `can_assign` depend on **who is asking** (`self.context['request'].user`)
+- `_case_page()` returns the refreshed full issue after every action, so the frontend updates without another request
+- **Aggregation**: `.values('status').annotate(count=Count('id'))` → SQL `GROUP BY status`. `.order_by()` clears default ordering so grouping works.
+  `prefetch_related` can't be combined with `.values()`, so filters were moved into `filter_issues()` and reused.
+- The feed's list serializer now includes `department` and `updated_at` (for the dashboard table)
+
+**Automated tests: `issues/tests.py` (Django test framework).** Run with `python manage.py test`.
+- Django creates a separate **empty test database**, runs the tests, then deletes it; real data is never touched
+- `APITestCase` + `self.client.force_authenticate(user)`; `setUpTestData` (once per class) vs `setUp` (before each test)
+- 11 tests: citizen → 403, anonymous → 401, staff list authority-only, full flow writes 3 timeline events in order,
+  can't skip steps (400), authority can't set verified (400), reject needs a note, reassigning in-progress keeps status but logs an event,
+  can't assign a closed case, available actions differ by role, stats counts → **all pass** ✅
+
+### Frontend
+- `api/authority.ts`: `changeStatus`, `assignIssue`, `listDepartments`, `listStaff`, `getStats`
+- `useApi` gained **`mutate(data)`**, which replaces the cached data with what an action returned (instant update, no reload flicker)
+- **`components/AuthorityPanel.tsx`** on the case page (staff only):
+  - status buttons come from `issue.available_status_changes` (labels in `STATUS_ACTIONS`); pick one → optional/required public note → confirm
+  - assign form: department + optional staff member + note; the button says "…and mark as Assigned" when it will change the status
+  - `aria-pressed` on toggle buttons (accessibility)
+- `IssueDetailPage`: the `useApi` key now includes the user id, because the available actions depend on who is logged in
+- **`pages/DashboardPage.tsx`** at `/dashboard` (`RequireAuth roles={['authority','admin']}`):
+  - five work queues as tiles/tabs with live counts: Needs review · Active work · **Disputed** · Awaiting citizens · Closed
+  - "Only issues assigned to me" (`?assigned_to=me`)
+  - a table with case, issue, area, department, status, last update
+- Header shows **Dashboard** for authority/admin only
+
+**Reminder:** hiding buttons is UX; the 11 backend tests are what actually enforce the rules.

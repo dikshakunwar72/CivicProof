@@ -40,6 +40,13 @@ export const STATUS_STYLES: Record<Status, string> = {
   rejected: 'bg-zinc-100 text-zinc-500 ring-zinc-300',
 }
 
+// Button text for moving an issue TO each status (authority actions)
+export const STATUS_ACTIONS: Partial<Record<Status, { label: string; tone: 'primary' | 'danger' }>> = {
+  under_review: { label: 'Start review', tone: 'primary' },
+  in_progress: { label: 'Mark work in progress', tone: 'primary' },
+  rejected: { label: 'Reject report', tone: 'danger' },
+}
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',

@@ -29,7 +29,9 @@ export function useApi<T>(key: string, fetcher: () => Promise<T>) {
 
   const current = result?.key === fullKey ? result : null
   const reload = useCallback(() => setAttempt((a) => a + 1), [])
-  return { data: current?.data, error: current?.error, loading: current === null, reload }
+  // Replace the data directly, e.g. with the updated issue an action returned (no extra request)
+  const mutate = useCallback((data: T) => setResult({ key: fullKey, data }), [fullKey])
+  return { data: current?.data, error: current?.error, loading: current === null, reload, mutate }
 }
 
 /** Returns `value`, but only after it has stopped changing for `delay` ms (for search boxes). */

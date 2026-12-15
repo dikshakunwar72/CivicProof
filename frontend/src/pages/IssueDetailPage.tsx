@@ -1,6 +1,8 @@
 import { ArrowLeft, Building2, CheckCircle2, MapPin, User } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { getIssue } from '../api/issues'
+import { useAuth } from '../auth/AuthContext'
+import { AuthorityPanel } from '../components/AuthorityPanel'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
 import { useApi } from '../lib/hooks'
@@ -8,7 +10,10 @@ import { formatDate } from '../lib/labels'
 
 export function IssueDetailPage() {
   const { caseId = '' } = useParams() // from the URL /issues/:caseId
-  const { data: issue, error, reload } = useApi(caseId, () => getIssue(caseId))
+  const { user } = useAuth()
+  // The key includes the user, so logging in/out re-fetches (available actions depend on who asks)
+  const { data: issue, error, reload, mutate } = useApi(`${caseId}:${user?.id ?? 'anon'}`, () => getIssue(caseId))
+  const isStaff = user?.role === 'authority' || user?.role === 'admin'
   // A message passed by the previous page, e.g. "Thank you! Your report is public as CP-00007."
   const notice = (useLocation().state as { notice?: string } | null)?.notice
 
@@ -29,7 +34,8 @@ export function IssueDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left: the report */}
-        <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 lg:col-span-2">
+        <div className="space-y-6 lg:col-span-2">
+        <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-6">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-mono text-sm text-slate-500">{issue.case_id}</span>
             <StatusBadge status={issue.status} label={issue.status_label} />
@@ -76,6 +82,10 @@ export function IssueDetailPage() {
             </div>
           </dl>
         </section>
+
+        {/* Only authority staff see this; the backend enforces it anyway */}
+        {isStaff && <AuthorityPanel issue={issue} onUpdated={mutate} />}
+        </div>
 
         {/* Right: the public timeline */}
         <section className="rounded-lg border border-slate-200 bg-white p-6">

@@ -1,6 +1,8 @@
 from rest_framework import generics, permissions
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from .models import User
+from .permissions import IsAuthorityStaff
 from .serializers import CivicProofTokenSerializer, RegisterSerializer, UserSerializer
 
 
@@ -25,3 +27,12 @@ class MeView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class StaffListView(generics.ListAPIView):
+    """GET /api/auth/staff/ : authority staff who can be assigned issues (authority only)."""
+
+    serializer_class = UserSerializer
+    permission_classes = (IsAuthorityStaff,)
+    pagination_class = None
+    queryset = User.objects.filter(role__in=[User.Role.AUTHORITY, User.Role.ADMIN], is_active=True).order_by('username')

@@ -1,4 +1,5 @@
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Count, Q
 from django.http import Http404
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
@@ -6,9 +7,12 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
-from .models import Issue, IssueImage
+from accounts.permissions import IsAuthorityStaff
+
+from .models import Department, Issue, IssueImage, IssueUpdate
 from .serializers import (
-    ImageUploadSerializer, IssueCreateSerializer, IssueDetailSerializer, IssueImageSerializer, IssueListSerializer,
+    AssignSerializer, DepartmentSerializer, ImageUploadSerializer, IssueCreateSerializer, IssueDetailSerializer,
+    IssueImageSerializer, IssueListSerializer, StatusChangeSerializer,
 )
 from .uploads import upload_image
 
@@ -20,12 +24,17 @@ class IssueViewSet(mixins.ListModelMixin,
                    mixins.CreateModelMixin,
                    viewsets.GenericViewSet):
     """
-    GET  /api/issues/            public feed  (filters: ?category= &status= &area= &search=)
-    GET  /api/issues/CP-00042/   public case page (plain /api/issues/42/ works too)
-    POST /api/issues/            report a new issue (must be logged in)
+    GET  /api/issues/                    public feed (filters: ?category= &status=a,b &area= &search=
+                                          &department=<id> &assigned_to=me)
+    GET  /api/issues/stats/              counts per status (public)
+    GET  /api/issues/CP-00042/           public case page (plain /api/issues/42/ works too)
+    POST /api/issues/                    report a new issue (logged in)
+    POST /api/issues/CP-00042/images/    add a photo to your own report
+    POST /api/issues/CP-00042/status/    authority: move the case forward  {status, note}
+    POST /api/issues/CP-00042/assign/    authority: set department/person  {department, assigned_to, note}
 
-    No update/delete here on purpose: status changes go through the authority
-    workflow (next steps) so the timeline is always recorded.
+    There is no generic update/delete: every change goes through an action
+    that records a timeline event.
     """
 
     lookup_value_regex = r'(?:CP-)?\d+'
@@ -33,19 +42,27 @@ class IssueViewSet(mixins.ListModelMixin,
     def get_queryset(self):
         # select_related / prefetch_related load linked rows in a few queries
         # instead of one query per issue (the "N+1 problem")
-        qs = (Issue.objects
-              .select_related('reporter', 'department', 'assigned_to')
-              .prefetch_related('images', 'updates__updated_by'))
+        return self.filter_issues(
+            Issue.objects
+            .select_related('reporter', 'department', 'assigned_to')
+            .prefetch_related('images', 'updates__updated_by')
+        )
 
+    def filter_issues(self, qs):
+        """Apply the ?category= &status= ... filters from the URL."""
         params = self.request.query_params
         if category := params.get('category'):
             qs = qs.filter(category=category)
-        if status := params.get('status'):
-            qs = qs.filter(status__in=status.split(','))  # ?status=in_progress,disputed
+        if statuses := params.get('status'):
+            qs = qs.filter(status__in=statuses.split(','))  # ?status=in_progress,disputed
         if area := params.get('area'):
             qs = qs.filter(area__icontains=area)
         if search := params.get('search'):
             qs = qs.filter(Q(title__icontains=search) | Q(description__icontains=search))
+        if department := params.get('department'):
+            qs = qs.filter(department_id=department)
+        if params.get('assigned_to') == 'me' and self.request.user.is_authenticated:
+            qs = qs.filter(assigned_to=self.request.user)
         return qs
 
     def get_serializer_class(self):
@@ -63,10 +80,15 @@ class IssueViewSet(mixins.ListModelMixin,
         except Issue.DoesNotExist:
             raise Http404
 
+    def _case_page(self, issue):
+        """Reload the issue (fresh timeline) and return the full case page."""
+        fresh = self.get_queryset().get(pk=issue.pk)
+        return Response(IssueDetailSerializer(fresh, context=self.get_serializer_context()).data)
+
     @action(detail=True, methods=['post'], parser_classes=[MultiPartParser],
             permission_classes=[permissions.IsAuthenticated])
     def images(self, request, pk=None):
-        """POST /api/issues/CP-00042/images/ (multipart, field "image"): add a photo to your own report."""
+        """Add a photo to your own report (multipart, field "image")."""
         issue = self.get_object()
         if issue.reporter_id != request.user.id:
             raise PermissionDenied('Only the person who reported this issue can add report photos.')
@@ -78,3 +100,54 @@ class IssueViewSet(mixins.ListModelMixin,
         url = upload_image(serializer.validated_data['image'], folder='issues')
         image = IssueImage.objects.create(issue=issue, image_url=url, uploaded_by=request.user)
         return Response(IssueImageSerializer(image).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path='status', permission_classes=[IsAuthorityStaff])
+    def change_status(self, request, pk=None):
+        """Authority moves the case to the next status, with an optional public note."""
+        issue = self.get_object()
+        serializer = StatusChangeSerializer(data=request.data, context={'issue': issue, 'request': request})
+        serializer.is_valid(raise_exception=True)
+        issue.change_status(serializer.validated_data['status'], request.user,
+                            serializer.validated_data.get('note', '').strip())
+        return self._case_page(issue)
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthorityStaff])
+    def assign(self, request, pk=None):
+        """Authority sets the responsible department (and optionally a staff member)."""
+        issue = self.get_object()
+        serializer = AssignSerializer(data=request.data, context={'issue': issue, 'request': request})
+        serializer.is_valid(raise_exception=True)
+        department = serializer.validated_data['department']
+        person = serializer.validated_data.get('assigned_to')
+
+        summary = f'Assigned to {department.name}' + (f' ({person.username})' if person else '') + '.'
+        note = serializer.validated_data.get('note', '').strip()
+        note = f'{summary} {note}'.strip()
+
+        with transaction.atomic():
+            issue.department = department
+            issue.assigned_to = person
+            issue.save(update_fields=['department', 'assigned_to', 'updated_at'])
+            if issue.status in (Issue.Status.SUBMITTED, Issue.Status.UNDER_REVIEW):
+                issue.change_status(Issue.Status.ASSIGNED, request.user, note)
+            else:
+                # Re-assignment of work already under way: record it without changing the status
+                IssueUpdate.objects.create(issue=issue, old_status=issue.status, new_status=issue.status,
+                                           note=note, updated_by=request.user)
+        return self._case_page(issue)
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        """Counts of issues per status, for dashboards (respects the same filters as the feed)."""
+        rows = self.filter_issues(Issue.objects.all()).order_by().values('status').annotate(count=Count('id'))
+        counts = {s.value: 0 for s in Issue.Status}
+        counts.update({row['status']: row['count'] for row in rows})
+        return Response({'total': sum(counts.values()), 'by_status': counts})
+
+
+class DepartmentViewSet(viewsets.ReadOnlyModelViewSet):
+    """GET /api/departments/ : list of departments (for the assign form). Public information."""
+
+    queryset = Department.objects.all()
+    serializer_class = DepartmentSerializer
+    pagination_class = None

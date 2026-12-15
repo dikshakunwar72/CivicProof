@@ -44,8 +44,10 @@ export interface IssueSummary {
   longitude: string
   area: string
   reporter: string
+  department: string | null
   thumbnail: string | null
   created_at: string
+  updated_at: string
 }
 
 export interface IssueImage {
@@ -68,11 +70,27 @@ export interface TimelineEvent {
 
 export interface IssueDetail extends IssueSummary {
   description: string
-  department: string | null
+  department_id: number | null
   assigned_to: string | null
+  assigned_to_id: number | null
   images: IssueImage[]
   timeline: TimelineEvent[]
-  updated_at: string
+  /** Statuses the CURRENT user may move this issue to (computed by the backend) */
+  available_status_changes: Status[]
+  can_assign: boolean
+}
+
+export interface Department {
+  id: number
+  name: string
+  municipality: string
+  contact_email: string
+  contact_phone: string
+}
+
+export interface IssueStats {
+  total: number
+  by_status: Record<Status, number>
 }
 
 export interface IssueFilters {
@@ -80,4 +98,6 @@ export interface IssueFilters {
   status?: string
   area?: string
   search?: string
+  department?: string
+  assigned_to?: 'me' | ''
 }
