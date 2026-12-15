@@ -667,3 +667,38 @@ Logged-out → 401, logged-in citizen → 403.
 - Header shows **Dashboard** for authority/admin only
 
 **Reminder:** hiding buttons is UX; the 11 backend tests are what actually enforce the rules.
+
+---
+
+## Step 11b: Nationwide demo data with demo photos
+
+**Goal:** realistic demo content for judges, from **all over Nepal**, not just Bharatpur.
+
+**`issues/demo_images.py`: drawing "photos" with Pillow.**
+- `Image.new()` + `ImageDraw` draw simple scenes per category: pothole road, unlit streetlights, plastic-choked drain, dry tap with empty buckets, garbage pile, broken swing/bench
+- `random.Random(seed)` = **deterministic randomness**: the same seed always gives the same picture
+- A light `GaussianBlur` softens the hard edges; a caption bar says **"CivicProof demo image"** + location, so they can't be mistaken for real evidence
+- Saved as JPEG bytes in memory (`io.BytesIO`), with no temporary files
+
+**`seed_demo` rewritten:**
+| What | Details |
+|---|---|
+| Accounts | 6 citizens (`citizen1`–`citizen6`) + 4 authority officers (`officer`, `officer2`–`officer4`), password `CivicProof@2026` |
+| Cities (15) | Kathmandu, Lalitpur, Bhaktapur, Pokhara, Bharatpur, Biratnagar, Dharan, Itahari, Birgunj, Janakpur, Hetauda, Butwal, Nepalgunj, Birendranagar, Dhangadhi |
+| Issues (16) | Every status: submitted, under review, assigned, in progress, awaiting verification, **disputed**, **verified**, rejected |
+| Locations | City-centre coordinates + a small random offset (about 1 km) |
+| Departments | Created per municipality as needed (`get_or_create(name, municipality)`), e.g. "Pokhara · Electricity & Streetlights" |
+| Photos | 1–2 per issue, uploaded to Cloudinary as `civicproof/demo/issue-NN-N` with `overwrite=True`, so re-seeding replaces them instead of piling up |
+
+**Stories:** each issue has a list of steps `(action, note, actor, hours_later)`, built from reusable steps (`REVIEW`, `ASSIGN`, `START`, `CLAIM`).
+The steps go through the real `change_status()`, so the timelines follow the same rules as the app.
+
+**Backdating:** `auto_now_add` fields can't be set on create, so afterwards
+`IssueUpdate.objects.filter(pk=...).update(created_at=...)` rewrites the times (`.update()` runs SQL directly and skips `auto_now`).
+Result: a case reported 18 days ago with events spread over the following days.
+
+**Options:** `--reset` (delete demo issues reported by the demo citizens, and their images/timelines via CASCADE, then recreate),
+`--no-photos` (skip Cloudinary). Without Cloudinary keys it still works, just without photos.
+Before resetting, the existing issues were listed to make sure no user-created reports would be deleted.
+
+**Small changes:** departments are listed sorted by municipality, and the assign dropdown shows "City · Department". The footer now says "across Nepal".

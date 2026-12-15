@@ -1,105 +1,198 @@
-"""Fill the database with realistic Bharatpur demo data.
+"""Fill the database with realistic demo data from cities all over Nepal.
 
-Usage:  python manage.py seed_demo           (adds demo data if it isn't there yet)
-        python manage.py seed_demo --reset   (deletes the demo issues first, then re-creates them)
+Usage:
+    python manage.py seed_demo              add demo data (skips if it already exists)
+    python manage.py seed_demo --reset      delete the demo issues and create them again
+    python manage.py seed_demo --no-photos  skip generating/uploading demo photos
+
+Everything here is clearly demo content: the photos are drawn illustrations
+labelled "CivicProof demo image", and the accounts use the .example domain.
 """
+import io
+import random
+from datetime import timedelta
+
+import cloudinary.uploader
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
 from accounts.models import User
-from issues.models import Department, Issue, IssueUpdate
+from issues.demo_images import make_demo_image
+from issues.models import Department, Issue, IssueImage, IssueUpdate
+from issues.uploads import configure_cloudinary
 
 DEMO_PASSWORD = 'CivicProof@2026'
 
-DEPARTMENTS = [
-    ('Roads Division', 'roads@bharatpurmun.example'),
-    ('Electricity & Streetlights', 'lights@bharatpurmun.example'),
-    ('Drainage & Sanitation', 'drainage@bharatpurmun.example'),
-    ('Water Supply', 'water@bharatpurmun.example'),
+CITIZENS = [
+    ('citizen1', 'Sita', 'Sharma'), ('citizen2', 'Ram', 'Thapa'), ('citizen3', 'Anjali', 'Gurung'),
+    ('citizen4', 'Bikash', 'Shrestha'), ('citizen5', 'Pooja', 'Rai'), ('citizen6', 'Suman', 'Karki'),
+]
+OFFICERS = [
+    ('officer', 'Hari', 'Adhikari'), ('officer2', 'Gita', 'Poudel'),
+    ('officer3', 'Nabin', 'Tamang'), ('officer4', 'Kamala', 'Bhandari'),
 ]
 
-# (title, description, category, lat, lng, area, department, [(status, note, actor), ...])
+# Municipality → approximate city-centre coordinates
+CITIES = {
+    'Kathmandu': (27.7172, 85.3240), 'Lalitpur': (27.6644, 85.3188), 'Bhaktapur': (27.6710, 85.4298),
+    'Pokhara': (28.2096, 83.9856), 'Bharatpur': (27.6833, 84.4333), 'Biratnagar': (26.4525, 87.2718),
+    'Dharan': (26.8065, 87.2846), 'Itahari': (26.6650, 87.2797), 'Birgunj': (27.0104, 84.8770),
+    'Janakpur': (26.7288, 85.9263), 'Hetauda': (27.4284, 85.0322), 'Butwal': (27.7006, 83.4484),
+    'Nepalgunj': (28.0500, 81.6167), 'Birendranagar': (28.6019, 81.6339), 'Dhangadhi': (28.6852, 80.6216),
+}
+
+DEPARTMENT_FOR = {
+    'road': 'Roads Division', 'streetlight': 'Electricity & Streetlights',
+    'drainage': 'Drainage & Sanitation', 'water': 'Water Supply',
+    'waste': 'Waste Management', 'public_facility': 'Parks & Public Facilities', 'other': 'Ward Office',
+}
+
+# Each story step: (action, note, actor, hours after the previous step)
+#   action = a status, or 'assign'; actor = 'officer' | 'reporter' | 'neighbour'
+REVIEW = ('under_review', 'Report received. Field inspection scheduled.', 'officer', 20)
+ASSIGN = ('assign', '', 'officer', 26)
+START = ('in_progress', 'Work crew mobilised; site barricaded for safety.', 'officer', 48)
+CLAIM = ('awaiting_verification', 'Repair completed. Please verify on site.', 'officer', 72)
+
 ISSUES = [
+    # title, description, category, city, area, days ago, photos, story
     ('Dangerous pothole near Chaubiskothi chowk',
      'A deep pothole in the middle lane. Motorbikes swerve suddenly to avoid it, especially at night.',
-     'road', '27.683420', '84.430870', 'Ward 10, Chaubiskothi', 'Roads Division',
-     [('under_review', 'Report received, site visit planned.', 'officer'),
-      ('assigned', 'Assigned to Roads Division.', 'officer'),
-      ('in_progress', 'Repair crew on site, area barricaded.', 'officer'),
-      ('awaiting_verification', 'Pothole filled and compacted.', 'officer'),
-      ('disputed', 'Filled only on one side; a large hole remains near the divider.', 'citizen2')]),
-    ('Streetlights off along Narayangadh-Mugling road',
-     'Five consecutive streetlights near the bridge have been off for two weeks.',
-     'streetlight', '27.700150', '84.426300', 'Ward 1, Narayangadh', 'Electricity & Streetlights',
-     [('under_review', '', 'officer'),
-      ('assigned', 'Assigned to Electricity & Streetlights.', 'officer'),
-      ('in_progress', 'Faulty cable identified, replacement ordered.', 'officer')]),
+     'road', 'Bharatpur', 'Ward 10, Chaubiskothi', 18, 2,
+     [REVIEW, ASSIGN, START, CLAIM,
+      ('disputed', 'Filled only on one side; a large hole is still there near the divider.', 'neighbour', 30)]),
+    ('Potholes all along the Koteshwor–Tinkune stretch',
+     'Several potholes have opened up after the monsoon. Traffic slows to a crawl at peak hours.',
+     'road', 'Kathmandu', 'Ward 32, Koteshwor', 24, 2,
+     [REVIEW, ASSIGN, START, CLAIM, ('verified', 'Drove through today: the road is smooth now. Thank you!', 'reporter', 40)]),
+    ('Streetlights off on Lakeside road',
+     'Around eight streetlights between Barahi Chowk and Basundhara Park have been off for two weeks. Tourists and locals walk here at night.',
+     'streetlight', 'Pokhara', 'Ward 6, Lakeside', 12, 1, [REVIEW, ASSIGN, START]),
     ('Blocked drain flooding the lane after rain',
      'The drain is full of plastic waste, and water reaches the doorsteps every time it rains.',
-     'drainage', '27.676900', '84.437500', 'Ward 5, Bharatpur Height', 'Drainage & Sanitation',
-     [('under_review', '', 'officer'),
-      ('assigned', 'Assigned to Drainage & Sanitation.', 'officer'),
-      ('in_progress', 'Cleaning started.', 'officer'),
-      ('awaiting_verification', 'Drain cleared and covered with a new grate.', 'officer'),
-      ('verified', 'Checked after yesterday\'s rain: no flooding. Thank you!', 'citizen1')]),
+     'drainage', 'Biratnagar', 'Ward 4, Traffic Chowk', 21, 2,
+     [REVIEW, ASSIGN, START, CLAIM, ('verified', 'Checked after yesterday\'s rain: no flooding at all.', 'reporter', 50)]),
     ('No drinking water supply for 4 days',
      'Taps in our tole have been dry since Sunday. Many households depend on this line.',
-     'water', '27.690300', '84.441200', 'Ward 7', 'Water Supply',
-     [('under_review', 'Checking the main valve for this area.', 'officer')]),
+     'water', 'Lalitpur', 'Ward 9, Kupondole', 5, 1, [REVIEW, ASSIGN]),
     ('Garbage pile next to the school gate',
      'Garbage has not been collected for over a week and is right beside the school entrance.',
-     'waste', '27.672100', '84.425800', 'Ward 12', None, []),
-    ('Broken bench and swing in the public park',
+     'waste', 'Butwal', 'Ward 11, Golpark', 3, 2, [REVIEW]),
+    ('Broken swing and bench in the public park',
      'The swing chain is broken and the bench has exposed nails, which is dangerous for children.',
-     'public_facility', '27.686700', '84.434900', 'Ward 3', None, []),
+     'public_facility', 'Bhaktapur', 'Ward 2, Siddha Pokhari', 9, 1, [REVIEW, ASSIGN, START]),
+    ('Road caved in near Bhanu Chowk',
+     'Part of the road surface has sunk about half a metre. A rickshaw almost tipped over yesterday.',
+     'road', 'Dharan', 'Ward 8, Bhanu Chowk', 2, 1, []),
+    ('Open drain without cover on the main footpath',
+     'An uncovered drain runs along the footpath. An elderly man fell in last week.',
+     'drainage', 'Birgunj', 'Ward 3, Ghantaghar', 6, 1, [REVIEW, ASSIGN, START]),
+    ('Market area streetlights flicker and go off',
+     'The lights near the vegetable market flicker all evening and then go out. Shops close early because of it.',
+     'streetlight', 'Janakpur', 'Ward 4, Janaki Mandir area', 4, 1, [REVIEW]),
+    ('Waste dumped on the riverbank',
+     'Trucks are dumping waste on the riverbank. The smell reaches the nearby houses.',
+     'waste', 'Hetauda', 'Ward 5, Rapti bridge', 15, 2,
+     [REVIEW, ASSIGN, START, CLAIM]),
+    ('Leaking water pipe wasting water for weeks',
+     'A main pipe has been leaking on the roadside for weeks. The road is always wet and slippery.',
+     'water', 'Nepalgunj', 'Ward 1, Dhamboji', 1, 1, []),
+    ('Potholes on the highway section through town',
+     'The East-West Highway section inside town has many potholes. Buses swerve into the other lane.',
+     'road', 'Itahari', 'Ward 6, Itahari Chowk', 11, 1, [REVIEW, ASSIGN, START]),
+    ('Public toilet locked and broken',
+     'The only public toilet at the bus park is locked, and the door is broken.',
+     'public_facility', 'Dhangadhi', 'Ward 2, Bus Park', 8, 1,
+     [REVIEW, ('rejected', 'This toilet is managed by the private bus park operator, not the municipality. Forwarded to them.', 'officer', 30)]),
+    ('Dark stretch with no streetlights near the hospital',
+     'The road to the provincial hospital has no working lights, so patients and families walk in the dark.',
+     'streetlight', 'Birendranagar', 'Ward 6, Hospital road', 0, 1, []),
+    ('Drain overflowing into the temple square',
+     'Sewage overflows into the square every morning. Devotees have to step through dirty water.',
+     'drainage', 'Kathmandu', 'Ward 20, Teku', 7, 1, [REVIEW, ASSIGN]),
 ]
 
 
 class Command(BaseCommand):
-    help = 'Create demo departments, users and Bharatpur issues with timelines.'
+    help = 'Create demo accounts, departments and issues from all over Nepal, with demo photos.'
 
     def add_arguments(self, parser):
         parser.add_argument('--reset', action='store_true', help='Delete demo issues and recreate them')
+        parser.add_argument('--no-photos', action='store_true', help='Skip demo photos')
 
-    @transaction.atomic
     def handle(self, *args, **options):
-        users = {
-            'citizen1': self._user('citizen1', 'Sita', 'Sharma', User.Role.CITIZEN),
-            'citizen2': self._user('citizen2', 'Ram', 'Thapa', User.Role.CITIZEN),
-            'officer': self._user('officer', 'Hari', 'Adhikari', User.Role.AUTHORITY),
-        }
-        departments = {
-            name: Department.objects.get_or_create(
-                name=name, municipality='Bharatpur', defaults={'contact_email': email},
-            )[0]
-            for name, email in DEPARTMENTS
-        }
+        citizens = [self._user(u, f, l, User.Role.CITIZEN) for u, f, l in CITIZENS]
+        officers = [self._user(u, f, l, User.Role.AUTHORITY) for u, f, l in OFFICERS]
 
-        demo_issues = Issue.objects.filter(reporter__in=[users['citizen1'], users['citizen2']])
+        demo_issues = Issue.objects.filter(reporter__in=citizens)
         if options['reset']:
             count = demo_issues.count()
-            demo_issues.delete()
-            self.stdout.write(f'Deleted {count} demo issues.')
+            demo_issues.delete()  # their images and timeline events are deleted too (on_delete=CASCADE)
+            self.stdout.write(f'Deleted {count} existing demo issues.')
         elif demo_issues.exists():
             self.stdout.write(self.style.WARNING('Demo issues already exist. Use --reset to recreate them.'))
             return
 
-        for i, (title, desc, cat, lat, lng, area, dept, events) in enumerate(ISSUES):
-            reporter = users['citizen1'] if i % 2 == 0 else users['citizen2']
-            issue = Issue.objects.create(
-                title=title, description=desc, category=cat, latitude=lat, longitude=lng,
-                area=area, reporter=reporter,
-                department=departments[dept] if dept else None,
-                assigned_to=users['officer'] if dept else None,
-            )
-            IssueUpdate.objects.create(issue=issue, old_status='', new_status=Issue.Status.SUBMITTED,
-                                       note='Issue reported', updated_by=reporter)
-            for status, note, actor in events:
-                issue.change_status(status, users[actor], note)
+        photos = not options['no_photos']
+        if photos and not configure_cloudinary():
+            self.stdout.write(self.style.WARNING('Cloudinary is not configured: creating issues without photos.'))
+            photos = False
+
+        now = timezone.now()
+        rnd = random.Random(42)  # fixed seed → the same demo data every time
+        for i, (title, desc, cat, city, area, days_ago, n_photos, story) in enumerate(ISSUES):
+            reporter = citizens[i % len(citizens)]
+            officer = officers[i % len(officers)]
+            neighbour = citizens[(i + 1) % len(citizens)]
+            lat, lng = CITIES[city]
+            created = now - timedelta(days=days_ago, hours=rnd.randint(1, 10))
+
+            with transaction.atomic():
+                issue = Issue.objects.create(
+                    title=title, description=desc, category=cat, reporter=reporter,
+                    latitude=round(lat + rnd.uniform(-0.012, 0.012), 6),
+                    longitude=round(lng + rnd.uniform(-0.012, 0.012), 6),
+                    area=f'{area}, {city}',
+                )
+                events = [(IssueUpdate.objects.create(issue=issue, old_status='', new_status=Issue.Status.SUBMITTED,
+                                                      note='Issue reported', updated_by=reporter), created)]
+                when = created
+                for action, note, actor, hours in story:
+                    when = min(when + timedelta(hours=hours + rnd.randint(0, 6)), now - timedelta(minutes=5))
+                    who = {'officer': officer, 'reporter': reporter, 'neighbour': neighbour}[actor]
+                    if action == 'assign':
+                        dept, _ = Department.objects.get_or_create(name=DEPARTMENT_FOR[cat], municipality=city)
+                        issue.department, issue.assigned_to = dept, officer
+                        issue.save(update_fields=['department', 'assigned_to'])
+                        event = issue.change_status(Issue.Status.ASSIGNED, who,
+                                                    f'Assigned to {dept.name} ({officer.username}).')
+                    else:
+                        event = issue.change_status(action, who, note)
+                    events.append((event, when))
+
+                # Backdate everything so the timeline looks like it happened over days/weeks
+                for event, at in events:
+                    IssueUpdate.objects.filter(pk=event.pk).update(created_at=at)
+                Issue.objects.filter(pk=issue.pk).update(created_at=created, updated_at=when)
+
+            if photos:
+                for n in range(n_photos):
+                    image = make_demo_image(cat, f'{area}, {city}', seed=i * 10 + n)
+                    result = cloudinary.uploader.upload(
+                        io.BytesIO(image), public_id=f'civicproof/demo/issue-{i + 1:02d}-{n + 1}', overwrite=True,
+                        resource_type='image',
+                    )
+                    IssueImage.objects.create(issue=issue, image_url=result['secure_url'], uploaded_by=reporter)
+                    IssueImage.objects.filter(issue=issue).update(uploaded_at=created)
+
+            self.stdout.write(f'  {issue.case_id}  {city:<14} {issue.get_status_display():<30} {title[:45]}')
 
         self.stdout.write(self.style.SUCCESS(
-            f'Created {len(ISSUES)} demo issues. Demo logins (password "{DEMO_PASSWORD}"): '
-            'citizen1, citizen2 (citizens), officer (authority).'
+            f'\nCreated {len(ISSUES)} demo issues in {len({c[3] for c in ISSUES})} cities.\n'
+            f'Demo logins (password "{DEMO_PASSWORD}"):\n'
+            f'  citizens:  {", ".join(u for u, _, _ in CITIZENS)}\n'
+            f'  authority: {", ".join(u for u, _, _ in OFFICERS)}'
         ))
 
     def _user(self, username, first, last, role):

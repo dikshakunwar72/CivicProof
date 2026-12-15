@@ -142,7 +142,7 @@ function AssignForm({ issue, onUpdated }: Props) {
         <select required value={department} onChange={(e) => setDepartment(e.target.value)}
           className={inputClass} aria-label="Department" disabled={departments.loading}>
           <option value="" disabled>{departments.loading ? 'Loading…' : 'Choose department…'}</option>
-          {departments.data?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          {departments.data?.map((d) => <option key={d.id} value={d.id}>{d.municipality} · {d.name}</option>)}
         </select>
         <select value={person} onChange={(e) => setPerson(e.target.value)}
           className={inputClass} aria-label="Staff member" disabled={staff.loading}>

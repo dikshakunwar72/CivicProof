@@ -148,6 +148,6 @@ class IssueViewSet(mixins.ListModelMixin,
 class DepartmentViewSet(viewsets.ReadOnlyModelViewSet):
     """GET /api/departments/ : list of departments (for the assign form). Public information."""
 
-    queryset = Department.objects.all()
+    queryset = Department.objects.order_by('municipality', 'name')
     serializer_class = DepartmentSerializer
     pagination_class = None

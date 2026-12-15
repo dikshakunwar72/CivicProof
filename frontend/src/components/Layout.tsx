@@ -62,7 +62,7 @@ export function Layout() {
       </main>
 
       <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
-        CivicProof: a public evidence trail for civic issues · Bharatpur pilot
+        CivicProof: a public evidence trail for civic issues across Nepal
       </footer>
     </div>
   )
