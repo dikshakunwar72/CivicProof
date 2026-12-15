@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'corsheaders',
     # CivicProof apps
     'accounts',
+    'issues',
 ]
 
 # Use our own User model (must be set before the first migrate)

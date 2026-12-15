@@ -245,3 +245,61 @@ unless the API says it's allowed. `CORS_ALLOWED_ORIGINS` is that list. `CorsMidd
 5. `/me/` with `Authorization: Bearer <token>` → **200** with the profile ✅
 
 HTTP status codes to remember: 200 OK, 201 Created, 400 bad input, 401 not logged in, 403 logged in but not allowed, 404 not found.
+
+---
+
+## Step 7a: The `issues` app: data models
+
+**Command:** `python manage.py startapp issues`, then `'issues'` added to `INSTALLED_APPS`.
+
+**Models (`issues/models.py`):**
+| Model | Purpose | Key fields |
+|---|---|---|
+| `Department` | Who fixes things (Roads, Water…) | name, municipality, contact email/phone; unique per municipality |
+| `Issue` | The citizen's report | title, description, category, status, latitude, longitude, area, reporter, department, assigned_to, created_at, updated_at |
+| `IssueImage` | Photos of the report | issue, image_url (Cloudinary URL), uploaded_by, uploaded_at |
+| `IssueUpdate` | One timeline event | issue, old_status, new_status, note, updated_by, created_at |
+
+**Status lifecycle:**
+```
+submitted → under_review → assigned → in_progress → awaiting_verification ─┬─ verified (citizen confirms)
+                                                                           └─ disputed (citizen says not fixed) → back to in_progress
+(any early stage can also go to → rejected, e.g. spam/duplicate)
+```
+`awaiting_verification` ("the authority says it's fixed") is kept separate from `verified` ("citizens confirm it's fixed"). That separation is CivicProof's core idea.
+
+**Field types used:**
+- `CharField` (short text, needs `max_length`), `TextField` (long text), `EmailField`, `URLField`
+- `DecimalField(max_digits=9, decimal_places=6)` for GPS: exact decimals, ~10 cm precision (floats can round oddly)
+- `DateTimeField(auto_now_add=True)` set once on creation; `auto_now=True` updated on every save
+- `choices=` with `TextChoices` restricts a field to a fixed list
+
+**Relationships: `ForeignKey` (many-to-one):** many issues → one reporter, many images → one issue.
+- `settings.AUTH_USER_MODEL` refers to our User without importing it directly (the recommended way)
+- `related_name` names the reverse direction: `user.reported_issues.all()`, `issue.images.all()`, `issue.updates.all()`
+- `on_delete` says what happens when the referenced row is deleted:
+  - `CASCADE`: delete these too (images/updates disappear with their issue)
+  - `PROTECT`: refuse the delete (can't delete a user who reported issues; that would erase public history)
+  - `SET_NULL`: keep the row and blank the link (department deleted → issue becomes unassigned); needs `null=True`
+- `null=True` = the database may store NULL; `blank=True` = forms/validation allow empty
+
+**`Meta` options:** `ordering` (default sort: issues newest first, timeline oldest first), `constraints` (database-level rules).
+
+**Model logic:**
+- `case_id` is a `@property`: a computed value, not a DB column. `pk=42` → `CP-00042`.
+- `change_status(new_status, user, note)`: the **only** way to change status. It saves the new status **and** creates an `IssueUpdate`
+  inside `transaction.atomic()` (both happen, or neither does). That's how the blueprint's rule is enforced: *never overwrite status and lose history*.
+
+**Design decision:** the blueprint lists a separate `Assignment` model. Instead, `Issue` has `department` and `assigned_to` fields
+(the *current* assignment), and each assignment is recorded as a timeline event with a note. Same information, one fewer table.
+
+**Admin (`issues/admin.py`):**
+- `list_display`, `list_filter`, `search_fields` make the admin lists useful
+- **Inlines** show images and the timeline *inside* the issue page
+- The timeline inline is **read-only** (no add/edit/delete), and `status` is read-only on the issue, so history can't be tampered with in the admin
+
+**Migrations:** `makemigrations issues` → `0001_initial.py` (4 models) → `migrate` ✅
+
+**Test (run inside a transaction, then rolled back so nothing is left behind):** created issue `CP-00001` and walked it through
+submitted → assigned → in_progress → awaiting_verification → disputed. All 4 timeline events were recorded with who and why ✅
+Side note: PostgreSQL ID counters (sequences) do **not** roll back, so the next real issue will get `CP-00002`. That's normal; IDs only need to be unique.
