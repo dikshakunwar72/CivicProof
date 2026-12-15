@@ -532,7 +532,21 @@ so the browser sends the file to Django, Django checks it and forwards it to Clo
 Browser ──multipart file──▶ Django (checks: logged in? owner? real image? size?) ──▶ Cloudinary ──▶ https URL ──▶ IssueImage row
 ```
 
-**Configuration:** one env var, `CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>` in `backend/.env`; the SDK reads it automatically.
+**Configuration:** three lines in `backend/.env` (from console.cloudinary.com → ⚙️ Settings → **API Keys**):
+```
+CLOUDINARY_CLOUD_NAME=brnafinv
+CLOUDINARY_API_KEY=<15-digit number>
+CLOUDINARY_API_SECRET=<hidden; click the eye icon to reveal, may ask for a password/email code>
+```
+`configure_cloudinary()` also accepts the single combined form `CLOUDINARY_URL=cloudinary://<key>:<secret>@<cloud>`.
+The three-line form was added because building the combined URL by hand was confusing (the console shows it with
+`<your_api_key>` placeholders that must be replaced, including the `< >`).
+
+**Troubleshooting `401 - unknown api_key`:** the key doesn't match the cloud name (usually a mis-copied digit, or the wrong cloud).
+Re-copy the key with the 📋 button and check "Cloud name" on the same page.
+Connection test: `cloudinary.api.ping()` → `{'status': 'ok'}`.
+**Real end-to-end upload** through `POST /api/issues/<id>/images/` → 201, URL `https://res.cloudinary.com/brnafinv/image/upload/…/civicproof/issues/….jpg` ✅
+(test image then removed with `cloudinary.uploader.destroy(public_id)`).
 
 **`issues/uploads.py`:**
 - `validate_image()`: max 8 MB; JPEG/PNG/WebP only

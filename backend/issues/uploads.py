@@ -18,7 +18,28 @@ ALLOWED_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
 
 class UploadUnavailable(APIException):
     status_code = 503
-    default_detail = 'Photo uploads are not configured on the server (CLOUDINARY_URL is missing).'
+    default_detail = 'Photo uploads are not configured on the server (Cloudinary keys are missing).'
+
+
+def configure_cloudinary():
+    """Read Cloudinary credentials from the environment.
+
+    Accepts either one combined CLOUDINARY_URL, or three separate values:
+    CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET.
+    Returns False if they are missing (or still placeholders).
+    """
+    url = os.environ.get('CLOUDINARY_URL', '')
+    if url.startswith('cloudinary://') and '<' not in url:
+        cloudinary.config(cloudinary_url=url, secure=True)
+        return True
+
+    name = os.environ.get('CLOUDINARY_CLOUD_NAME', '').strip()
+    key = os.environ.get('CLOUDINARY_API_KEY', '').strip()
+    secret = os.environ.get('CLOUDINARY_API_SECRET', '').strip()
+    if name and key and secret:
+        cloudinary.config(cloud_name=name, api_key=key, api_secret=secret, secure=True)
+        return True
+    return False
 
 
 def validate_image(file):
@@ -32,9 +53,8 @@ def validate_image(file):
 
 def upload_image(file, folder):
     """Upload to Cloudinary and return the https URL of the stored image."""
-    if not os.environ.get('CLOUDINARY_URL'):
+    if not configure_cloudinary():
         raise UploadUnavailable()
-    cloudinary.config(secure=True)  # always hand out https:// URLs
     try:
         result = cloudinary.uploader.upload(
             file,
