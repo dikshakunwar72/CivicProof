@@ -303,3 +303,66 @@ submitted → under_review → assigned → in_progress → awaiting_verificatio
 **Test (run inside a transaction, then rolled back so nothing is left behind):** created issue `CP-00001` and walked it through
 submitted → assigned → in_progress → awaiting_verification → disputed. All 4 timeline events were recorded with who and why ✅
 Side note: PostgreSQL ID counters (sequences) do **not** roll back, so the next real issue will get `CP-00002`. That's normal; IDs only need to be unique.
+
+---
+
+## Step 7b: The issues API
+
+**Files:** `issues/serializers.py`, `issues/views.py`, `issues/urls.py`; `config/urls.py` gained `path('api/issues/', include('issues.urls'))`.
+
+**Endpoints:**
+| Method | URL | Who | Does |
+|---|---|---|---|
+| GET | `/api/issues/` | anyone | public feed (newest first) |
+| GET | `/api/issues/?category=road&status=in_progress,disputed&area=ward 5&search=drain` | anyone | filtered feed |
+| GET | `/api/issues/CP-00042/` (or `/api/issues/42/`) | anyone | case page with photos and timeline |
+| POST | `/api/issues/` | logged in | report an issue |
+| PUT/PATCH/DELETE | `/api/issues/<id>/` | nobody | **405 Method Not Allowed**, on purpose: status only changes through the authority workflow, so the timeline is always recorded |
+
+**Concept: ViewSet + Router**
+- A **ViewSet** groups related actions (list, retrieve, create, …) for one model into one class.
+- We built ours from **mixins** (`ListModelMixin`, `RetrieveModelMixin`, `CreateModelMixin` + `GenericViewSet`), so it has exactly the actions we want and no update/delete.
+- A **Router** (`DefaultRouter`) writes the URL patterns for a ViewSet automatically.
+- `self.action` tells you which action is running (`'list'`, `'retrieve'`, `'create'`), and `get_serializer_class()` uses it to pick a serializer.
+
+**Several serializers for one model** (each screen gets what it needs):
+| Serializer | Used for | Contains |
+|---|---|---|
+| `IssueListSerializer` | feed and map pins | compact: case_id, title, labels, location, thumbnail |
+| `IssueDetailSerializer` | case page | everything in list + description, department, assigned_to, images, `timeline` |
+| `IssueCreateSerializer` | reporting | **only** the fields a citizen may set: title, description, category, lat/lng, area |
+
+Serializer techniques used:
+- `source='get_status_display'` gives the human label ("In progress") next to the stored value (`in_progress`)
+- `source='reporter.username'` follows a ForeignKey
+- `SerializerMethodField` + `get_thumbnail()` computes a value
+- **Nested serializers**: `IssueUpdateSerializer(source='updates', many=True)` puts the timeline inside the issue JSON
+- `validate_latitude()` / `validate_longitude()` are **field validators**, here restricted to a bounding box around Nepal
+- `create()` uses `request.user` as the reporter and writes the **first timeline event** ("Issue reported") in the same transaction
+- `to_representation()` makes the create response return the full case page
+
+**Security by design:** the client can't set `status`, `reporter`, `department`… Those fields simply aren't in the create serializer, so they're ignored if sent.
+
+**Filtering** in `get_queryset()` via `request.query_params`:
+- `category=` exact match; `status=a,b` → `status__in`; `area=` → `area__icontains` (case-insensitive "contains")
+- `search=` → `Q(title__icontains=…) | Q(description__icontains=…)`: `Q` objects let you combine conditions with OR (`|`)
+- the walrus operator `:=` assigns and tests in one line: `if area := params.get('area'):`
+
+**Concept: the N+1 query problem.** Showing 100 issues with their reporter name could cost 1 + 100 queries (one per reporter).
+- `select_related('reporter', ...)` = SQL JOIN for ForeignKeys (one-to-one direction)
+- `prefetch_related('images', 'updates__updated_by')` = one extra query per relation for "many" sides
+- Result: the feed takes **4 queries total, however many issues there are**.
+
+**Case-ID lookup:** `lookup_value_regex = r'(?:CP-)?\d+'` lets the URL accept `CP-00042` or `42`; `get_object()` strips the `CP-` prefix and returns 404 if not found.
+
+**Tests (inside a rolled-back transaction):**
+1. Report without login → 401 ✅
+2. Location in London → 400 "Location must be inside Nepal." ✅
+3. Valid report, also sending `"status": "verified"` → 201, `CP-00002`, status **submitted** (the hack was ignored), timeline has "Issue reported" ✅
+4. Public feed → 200, 3 issues in 4 queries ✅
+5–7. Filters by category, area, search → correct results ✅
+8–9. Case page by `CP-00002` and by `2` → 200 ✅
+10. Unknown case → 404 ✅
+11. PUT → 405 ✅
+
+**Not done yet:** photo upload (comes with the Cloudinary step) and status changes by authorities (the authority workflow step).
