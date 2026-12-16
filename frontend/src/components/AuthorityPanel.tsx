@@ -22,7 +22,7 @@ export function AuthorityPanel({ issue, onUpdated }: Props) {
   if (!issue.can_assign && actions.length === 0 && !issue.can_submit_evidence) {
     const waiting = issue.status === 'awaiting_verification'
     return (
-      <section className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600">
+      <section className="card p-6 text-sm text-slate-600">
         <PanelTitle />
         {waiting
           ? 'Evidence submitted. Waiting for citizens to confirm or dispute the fix. Officials cannot verify their own work.'

@@ -19,7 +19,7 @@ export function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-brand-900">Accountability analytics</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">Accountability analytics</h1>
         <p className="text-sm text-slate-600">
           How many problems are reported, how fast officials respond, and how often citizens accept their fixes.
         </p>
@@ -85,7 +85,7 @@ function KpiRow({ data }: { data: Analytics }) {
   return (
     <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
       {tiles.map((t) => (
-        <div key={t.label} className="rounded-lg border border-slate-200 bg-white p-4">
+        <div key={t.label} className="card p-4">
           <dt className="text-xs text-slate-500">{t.label}</dt>
           <dd className="mt-1 text-2xl font-semibold text-slate-900">{t.value}</dd>
           <dd className="mt-1 text-xs text-slate-500">{t.note}</dd>

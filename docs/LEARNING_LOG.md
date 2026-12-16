@@ -902,3 +902,39 @@ script measured `document.documentElement.scrollWidth`: if a page is wider than 
    Changing something outside React (the document) is what `useEffect` is for.
 5. Feed cards: `loading="lazy"` on photos (downloaded only as they scroll into view) and a clearer "No photo with this report" placeholder.
    (Side effect: full-page screenshots show lazy photos far down the page as blank, because the screenshot never scrolls. That isn't a bug.)
+
+---
+
+## Step 15b: Visual redesign (on a separate branch, with a safe "reset")
+
+**Request:** a more professional, appealing design that judges and everyday users like, keeping the home introduction section exactly as it was.
+
+### Safe experiments with Git
+- `git tag -a design-classic`: a permanent bookmark of the old design (pushed to GitHub too).
+- `git checkout -b redesign`: the new design lives on its own **branch** (a parallel line of commits). `main` is untouched.
+- **Reset** = `git checkout main` (old design back instantly). **Keep** = merge `redesign` into `main`.
+
+### Design system (`src/index.css`)
+- **Font: Plus Jakarta Sans** (`@fontsource-variable/plus-jakarta-sans`): self-hosted (bundled with the app, no request to Google, works offline).
+  Set once as `--font-sans` in `@theme`, so every element uses it.
+- More brand shades (`brand-200…950`) and two shadows: `shadow-soft` (resting) and `shadow-lift` (hover).
+- **`@utility card`**: Tailwind v4's way to define your *own* utility class. One `card` style (rounded-2xl, hairline border, soft shadow)
+  replaced 15 copies of `rounded-lg border border-slate-200 bg-white`, so the look is consistent and changes in one place.
+- `@utility no-scrollbar` for chip rows that scroll sideways on phones.
+- A soft brand glow (`radial-gradient`) behind the top of every page.
+
+### Components
+- **Header:** `sticky top-0` + `bg-white/80 backdrop-blur-lg` (frosted glass while content scrolls under it); `z-[1100]` so maps never cover it;
+  gradient logo badge (`bg-linear-to-br`); user avatar (first letter) with name and role.
+- **Footer:** dark, three columns (about, explore links, how a case closes) + credits for OpenStreetMap and Wikimedia.
+- **Issue cards:** status badge *on the photo* (`onImage` variant), case number tag, category icon, "6 hours ago" (`Intl.RelativeTimeFormat`),
+  hover lift + photo zoom (`group` / `group-hover:scale-105`), long areas truncated.
+- **Category chips** with icons (`lib/icons.ts`) replace the category dropdown: one tap, works well with thumbs.
+- **Status badge**: coloured dot matching the map pin colour.
+- **Case page:** full-width header card + **`CaseProgress`** tracker (Reported → Reviewed → Assigned → Work started → Fix claimed → Citizens verified).
+  Disputes show a red ✕ step, rejections stop after review. `aria-current="step"` and hidden text describe it to screen readers.
+- **Login / sign-up:** two-panel `AuthShell` (dark brand panel on desktop) and **one-click demo logins** (citizen / officer), easy for judges.
+- **Dashboard:** queue tiles with icons and tints.
+- Tried and **removed**: a "sticky" timeline. The screenshot showed it cut off long timelines, and usability beats a fancy effect.
+
+Checked with screenshots on desktop (1400 px) and phone (390 px): every page fits the screen, no sideways scrolling.

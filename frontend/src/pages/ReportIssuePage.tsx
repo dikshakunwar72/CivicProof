@@ -68,13 +68,13 @@ export function ReportIssuePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-brand-900">Report an issue</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">Report an issue</h1>
         <p className="text-sm text-slate-600">
           Your report becomes a public case with its own ID and timeline, so everyone can follow what happens next.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <form onSubmit={handleSubmit} className="space-y-5 card p-6 shadow-sm">
         <FormError message={error} />
 
         <Field label="Title" name="title" required maxLength={200} placeholder="e.g. Deep pothole near Chaubiskothi chowk"

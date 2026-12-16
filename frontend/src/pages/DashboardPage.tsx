@@ -1,3 +1,4 @@
+import { AlertTriangle, CheckCircle2, HardHat, Hourglass, Inbox, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { getStats } from '../api/authority'
@@ -9,12 +10,12 @@ import { formatDate } from '../lib/labels'
 import type { Status } from '../types'
 
 // Work queues: each tab is a group of statuses
-const QUEUES: { id: string; label: string; statuses: Status[]; hint: string; accent: string }[] = [
-  { id: 'new', label: 'Needs review', statuses: ['submitted', 'under_review'], hint: 'New reports to check and assign', accent: 'border-sky-400' },
-  { id: 'active', label: 'Active work', statuses: ['assigned', 'in_progress'], hint: 'Assigned or being fixed', accent: 'border-amber-400' },
-  { id: 'disputed', label: 'Disputed', statuses: ['disputed'], hint: 'Citizens say it is NOT fixed: follow up', accent: 'border-red-500' },
-  { id: 'waiting', label: 'Awaiting citizens', statuses: ['awaiting_verification'], hint: 'Fix claimed, waiting for verification', accent: 'border-violet-400' },
-  { id: 'closed', label: 'Closed', statuses: ['verified', 'rejected'], hint: 'Verified resolved or rejected', accent: 'border-emerald-500' },
+const QUEUES: { id: string; label: string; statuses: Status[]; hint: string; icon: LucideIcon; tint: string }[] = [
+  { id: 'new', label: 'Needs review', statuses: ['submitted', 'under_review'], hint: 'New reports to check and assign', icon: Inbox, tint: 'bg-sky-100 text-sky-700' },
+  { id: 'active', label: 'Active work', statuses: ['assigned', 'in_progress'], hint: 'Assigned or being fixed', icon: HardHat, tint: 'bg-amber-100 text-amber-800' },
+  { id: 'disputed', label: 'Disputed', statuses: ['disputed'], hint: 'Citizens say it is NOT fixed: follow up', icon: AlertTriangle, tint: 'bg-red-100 text-red-700' },
+  { id: 'waiting', label: 'Awaiting citizens', statuses: ['awaiting_verification'], hint: 'Fix claimed, waiting for verification', icon: Hourglass, tint: 'bg-violet-100 text-violet-700' },
+  { id: 'closed', label: 'Closed', statuses: ['verified', 'rejected'], hint: 'Verified resolved or rejected', icon: CheckCircle2, tint: 'bg-emerald-100 text-emerald-700' },
 ]
 
 export function DashboardPage() {
@@ -35,7 +36,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-brand-900">Authority dashboard</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">Authority dashboard</h1>
           <p className="text-sm text-slate-600">Review reports, assign responsibility and keep the public updated.</p>
         </div>
         <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -51,16 +52,21 @@ export function DashboardPage() {
           const active = q.id === queueId
           return (
             <button key={q.id} role="tab" aria-selected={active} onClick={() => setQueueId(q.id)}
-              className={`rounded-lg border-l-4 bg-white p-4 text-left shadow-sm ring-1 transition ${q.accent} ${
-                active ? 'ring-brand-500' : 'ring-slate-200 hover:ring-slate-300'}`}>
-              <p className="text-2xl font-bold text-slate-900">{count(q.statuses) ?? '–'}</p>
-              <p className="text-sm font-medium text-slate-700">{q.label}</p>
+              className={`flex flex-col gap-3 rounded-2xl bg-white p-4 text-left shadow-soft ring-1 transition ${
+                active ? 'ring-2 ring-brand-500' : 'ring-slate-200 hover:-translate-y-0.5 hover:ring-slate-300'}`}>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${q.tint}`}>
+                <q.icon className="h-5 w-5" aria-hidden />
+              </span>
+              <span>
+                <span className="block text-3xl font-extrabold text-slate-900">{count(q.statuses) ?? '–'}</span>
+                <span className="block text-sm font-semibold text-slate-600">{q.label}</span>
+              </span>
             </button>
           )
         })}
       </div>
 
-      <section className="rounded-lg border border-slate-200 bg-white">
+      <section className="card">
         <p className="border-b border-slate-100 px-4 py-3 text-sm text-slate-600">{queue.hint}</p>
         {issues.loading ? (
           <Loading />

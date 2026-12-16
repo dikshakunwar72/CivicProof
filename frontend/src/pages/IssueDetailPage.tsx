@@ -4,12 +4,14 @@ import { Link, useLocation, useParams } from 'react-router'
 import { getIssue } from '../api/issues'
 import { useAuth } from '../auth/AuthContext'
 import { AuthorityPanel } from '../components/AuthorityPanel'
+import { CaseProgress } from '../components/CaseProgress'
 import { CreditedPhoto } from '../components/CreditedPhoto'
 import { ProofSection } from '../components/ProofSection'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
 import { useApi, usePageTitle } from '../lib/hooks'
-import { formatDate } from '../lib/labels'
+import { CATEGORY_ICONS } from '../lib/icons'
+import { formatDate, timeAgo } from '../lib/labels'
 
 // The map library is large: load it only when a case page is opened, in its own file
 const IssueLocationMap = lazy(() =>
@@ -27,29 +29,44 @@ export function IssueDetailPage() {
 
   if (error) return <ErrorBox message={error} onRetry={reload} />
   if (!issue) return <Loading text="Loading case…" />
+  const CategoryIcon = CATEGORY_ICONS[issue.category]
 
   return (
     <div className="space-y-6">
-      <Link to="/" className="inline-flex items-center gap-1 text-sm text-brand-600 hover:underline">
+      <Link to="/" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline">
         <ArrowLeft className="h-4 w-4" aria-hidden /> All issues
       </Link>
 
       {notice && (
-        <p className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+        <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> {notice}
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      {/* Case header: what, where, who, and how far along it is */}
+      <header className="card space-y-6 p-6 sm:p-8">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">{issue.case_id}</span>
+            <StatusBadge status={issue.status} label={issue.status_label} />
+            <span className="flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
+              <CategoryIcon className="h-3.5 w-3.5" aria-hidden /> {issue.category_label}
+            </span>
+          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">{issue.title}</h1>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
+            <span className="flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden /> {issue.area || 'Location pinned'}</span>
+            <span className="flex items-center gap-1"><User className="h-4 w-4" aria-hidden /> Reported by {issue.reporter}, {timeAgo(issue.created_at)}</span>
+          </p>
+        </div>
+        <CaseProgress status={issue.status} />
+      </header>
+
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         {/* Left: the report */}
         <div className="space-y-6 lg:col-span-2">
-        <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-sm text-slate-500">{issue.case_id}</span>
-            <StatusBadge status={issue.status} label={issue.status_label} />
-            <span className="text-sm text-slate-500">{issue.category_label}</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">{issue.title}</h1>
+        <section className="space-y-4 card p-6">
+          <h2 className="text-lg font-bold text-slate-900">What was reported</h2>
           <p className="whitespace-pre-line text-slate-700">{issue.description}</p>
 
           {issue.images.length > 0 && (
@@ -107,8 +124,9 @@ export function IssueDetailPage() {
         </div>
 
         {/* Right: the public timeline */}
-        <section className="rounded-lg border border-slate-200 bg-white p-6">
-          <h2 className="mb-4 font-semibold text-slate-900">Case timeline</h2>
+        <section className="card p-6">
+          <h2 className="mb-1 text-lg font-bold text-slate-900">Case timeline</h2>
+          <p className="mb-5 text-xs text-slate-500">Every step, time-stamped. Nothing here can be edited or deleted.</p>
           <ol className="relative space-y-5 border-l border-slate-200 pl-5">
             {issue.timeline.map((event) => (
               <li key={event.id} className="relative">

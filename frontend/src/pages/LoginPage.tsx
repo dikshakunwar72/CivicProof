@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { AuthShell } from '../components/AuthShell'
 import { Field, FormError, primaryButton } from '../components/Form'
 import { usePageTitle } from '../lib/hooks'
 
@@ -34,14 +35,23 @@ export function LoginPage() {
     }
   }
 
-  return (
-    <div className="mx-auto max-w-sm space-y-6 pt-6">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-brand-900">Log in</h1>
-        <p className="text-sm text-slate-600">Report issues and verify fixes in your area.</p>
-      </div>
+  async function quickLogin(demoUser: string) {
+    setUsername(demoUser)
+    setPassword(DEMO_PASSWORD)
+    setError(null)
+    setSubmitting(true)
+    try {
+      await login(demoUser, DEMO_PASSWORD)
+      navigate(from, { replace: true })
+    } catch (err) {
+      setError(errorMessage(err))
+      setSubmitting(false)
+    }
+  }
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+  return (
+    <AuthShell title="Welcome back" subtitle="Log in to report issues and verify fixes in your area.">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <FormError message={error} />
         <Field label="Username" name="username" autoComplete="username" required
           value={username} onChange={(e) => setUsername(e.target.value)} />
@@ -52,14 +62,35 @@ export function LoginPage() {
           Log in
         </button>
         <p className="text-center text-sm text-slate-600">
-          New here? <Link to="/register" className="font-medium text-brand-600 hover:underline">Create an account</Link>
+          New here? <Link to="/register" className="font-semibold text-brand-600 hover:underline">Create an account</Link>
         </p>
       </form>
 
-      <div className="rounded-lg border border-dashed border-slate-300 bg-white p-4 text-xs text-slate-600">
-        <p className="mb-1 font-semibold text-slate-700">Demo accounts (password: CivicProof@2026)</p>
-        <p><code>citizen1</code>, <code>citizen2</code>: citizens · <code>officer</code>: authority staff</p>
+      {/* Demo mode: judges and testers can try each role with one click */}
+      <div className="space-y-3 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
+        <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">Try a demo account</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {DEMO_USERS.map((d) => (
+            <button key={d.username} type="button" disabled={submitting} onClick={() => quickLogin(d.username)}
+              className="flex items-center gap-3 rounded-xl bg-white p-3 text-left ring-1 ring-slate-200 transition hover:ring-brand-400 disabled:opacity-60">
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${d.colours}`} aria-hidden>
+                {d.name.charAt(0)}
+              </span>
+              <span className="leading-tight">
+                <span className="block text-sm font-semibold text-slate-900">{d.name}</span>
+                <span className="block text-xs text-slate-500">{d.role}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-slate-500">All demo accounts use the password <code className="font-semibold">{DEMO_PASSWORD}</code>.</p>
       </div>
-    </div>
+    </AuthShell>
   )
 }
+
+const DEMO_PASSWORD = 'CivicProof@2026'
+const DEMO_USERS = [
+  { username: 'citizen1', name: 'Sita Sharma', role: 'Citizen · reported the Bharatpur pothole', colours: 'bg-brand-100 text-brand-700' },
+  { username: 'officer', name: 'Hari Adhikari', role: 'Authority officer', colours: 'bg-amber-100 text-amber-800' },
+]

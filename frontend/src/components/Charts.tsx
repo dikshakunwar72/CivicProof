@@ -14,7 +14,7 @@ interface CardProps {
 /** A white card with a chart and a "View as table" twin underneath. */
 export function ChartCard({ title, subtitle, children, table }: CardProps) {
   return (
-    <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
+    <section className="space-y-3 card p-5">
       <div>
         <h2 className="font-semibold text-slate-900">{title}</h2>
         {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}

@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import type { RegisterData } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { AuthShell } from '../components/AuthShell'
 import { Field, FormError, primaryButton } from '../components/Form'
 import { usePageTitle } from '../lib/hooks'
 
@@ -38,13 +39,8 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-6 pt-6">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-brand-900">Create a citizen account</h1>
-        <p className="text-sm text-slate-600">Free, and it takes under a minute.</p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+    <AuthShell title="Create a citizen account" subtitle="Free, and it takes under a minute.">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <FormError message={error} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="First name" name="first_name" autoComplete="given-name" value={form.first_name} onChange={onChange} />
@@ -61,9 +57,9 @@ export function RegisterPage() {
           Create account
         </button>
         <p className="text-center text-sm text-slate-600">
-          Already registered? <Link to="/login" className="font-medium text-brand-600 hover:underline">Log in</Link>
+          Already registered? <Link to="/login" className="font-semibold text-brand-600 hover:underline">Log in</Link>
         </p>
       </form>
-    </div>
+    </AuthShell>
   )
 }

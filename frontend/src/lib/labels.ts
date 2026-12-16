@@ -65,3 +65,15 @@ export function formatDate(iso: string): string {
     day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   })
 }
+
+/** "just now", "5 min ago", "3 hours ago", "2 days ago"; older dates as a normal date. */
+export function timeAgo(iso: string): string {
+  const seconds = (Date.now() - new Date(iso).getTime()) / 1000
+  if (seconds < 60) return 'just now'
+  const units: [number, Intl.RelativeTimeFormatUnit][] = [[60, 'minute'], [3600, 'hour'], [86400, 'day']]
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+  if (seconds < 3600) return rtf.format(-Math.round(seconds / units[0][0]), units[0][1])
+  if (seconds < 86400) return rtf.format(-Math.round(seconds / units[1][0]), units[1][1])
+  if (seconds < 30 * 86400) return rtf.format(-Math.round(seconds / units[2][0]), units[2][1])
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}

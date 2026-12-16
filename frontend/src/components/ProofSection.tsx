@@ -23,8 +23,8 @@ export function ProofSection({ issue, onUpdated }: Props) {
   const confirmations = latest.verifications.filter((v) => v.verdict === 'confirmed').length
 
   return (
-    <section className="space-y-5 rounded-lg border border-slate-200 bg-white p-6">
-      <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+    <section className="space-y-5 card p-6">
+      <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
         <Camera className="h-5 w-5 text-brand-600" aria-hidden /> Proof of resolution
         {rounds.length > 1 && <span className="text-sm font-normal text-slate-500">(attempt {rounds.length})</span>}
       </h2>

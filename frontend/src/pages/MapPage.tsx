@@ -40,7 +40,7 @@ export function MapPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-brand-900">Issue map</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">Issue map</h1>
           <p className="text-sm text-slate-600">
             {visible.length} of {issues.length} issues shown. Click a pin for details.
           </p>
