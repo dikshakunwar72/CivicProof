@@ -13,6 +13,7 @@ import { RegisterPage } from './pages/RegisterPage'
 // Code splitting: the map library is big, so this page's code is downloaded
 // only when someone actually opens it, instead of on every first visit.
 const ReportIssuePage = lazy(() => import('./pages/ReportIssuePage').then((m) => ({ default: m.ReportIssuePage })))
+const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.MapPage })))
 
 // URL → page. Pages nested inside <Layout> appear where Layout renders <Outlet />.
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<IssueFeedPage />} />
+          <Route path="map" element={<MapPage />} />
           <Route path="issues/:caseId" element={<IssueDetailPage />} />
           <Route path="report" element={<RequireAuth><ReportIssuePage /></RequireAuth>} />
           <Route path="dashboard" element={<RequireAuth roles={['authority', 'admin']}><DashboardPage /></RequireAuth>} />

@@ -799,3 +799,35 @@ Stories can now include `evidence`, `confirm` and `dispute` steps, with photos. 
 
 **Try it:** log in as `officer` → open the Bharatpur case → "Mark work in progress" → submit evidence. Then log in as `citizen1` (the reporter) and confirm.
 Log in as `officer` on the Hetauda case: you'll see *"Officials cannot verify fixes. Only citizens can."*
+
+---
+
+## Step 13: Public map of all issues
+
+**Goal:** see every report across Nepal at a glance, where problems cluster and which ones are stuck.
+
+### `/map` page (`pages/MapPage.tsx`)
+- One **`CircleMarker` per issue**, coloured by status. `STATUS_COLORS` in `lib/labels.ts` holds hex colours, because Leaflet draws
+  the pins itself (SVG) and can't use Tailwind classes. The colours match the status badges.
+- **Popup** on click: photo, case number, title, status badge, area, "Open case →". react-leaflet renders popup content **with React**
+  (a portal), so a router `<Link>` works inside it.
+- **Legend = filter:** each status chip toggles its pins on/off (`aria-pressed` tells screen readers it's a toggle), with counts. Plus a category dropdown.
+- **`useMemo`** recomputes the visible pins and the counts only when the data or filters change, not on every render.
+- **`FitToIssues`**: a helper inside `<MapContainer>` that uses the `useMap()` hook and, once data arrives,
+  calls `map.fitBounds(...)` so all pins fit on screen. Side effects on an outside library (Leaflet) belong in `useEffect`.
+- `maxBounds` + `maxBoundsViscosity` keep the map from drifting away from Nepal.
+
+### Map on each case page (`components/IssueLocationMap.tsx`)
+A small map with the issue's pin, plus an "Open in OpenStreetMap" link (useful for crews navigating to the site).
+- **`key={issue.case_id}`**: Leaflet reads `center` only once, when the map is created. Going from one case to another reuses the
+  component, so the map would stay on the old place. A different `key` makes React build a new map.
+- `scrollWheelZoom={false}`: scrolling the page doesn't accidentally zoom the small map.
+
+### Lazy loading, part 2
+Both maps are loaded with `React.lazy` + `<Suspense>` (a grey pulsing box while loading). Vite noticed three lazy files share Leaflet,
+so it put Leaflet in **one shared `map` chunk** (≈153 kB) that is downloaded once, only when a map is first shown. The main bundle did not grow.
+
+### CSS layers gotcha
+Leaflet's CSS (`.leaflet-popup-content p { margin: … }`, `.leaflet-container a { color: … }`) is **un-layered**, while Tailwind v4 puts utilities
+in a CSS `@layer`, and un-layered CSS always wins over layered CSS. Fix inside the popup: Tailwind's **important suffix** (`m-0!`, `text-brand-600!`)
+and flex `gap` instead of `space-y` margins.

@@ -40,6 +40,19 @@ export const STATUS_STYLES: Record<Status, string> = {
   rejected: 'bg-zinc-100 text-zinc-500 ring-zinc-300',
 }
 
+// Map pin colours per status (hex, because Leaflet draws pins itself, outside Tailwind).
+// They match the Tailwind -500/-600 shades used by the status badges.
+export const STATUS_COLORS: Record<Status, string> = {
+  submitted: '#64748b', // slate
+  under_review: '#0ea5e9', // sky
+  assigned: '#6366f1', // indigo
+  in_progress: '#f59e0b', // amber
+  awaiting_verification: '#8b5cf6', // violet
+  disputed: '#dc2626', // red
+  verified: '#059669', // emerald
+  rejected: '#a1a1aa', // zinc
+}
+
 // Button text for moving an issue TO each status (authority actions)
 export const STATUS_ACTIONS: Partial<Record<Status, { label: string; tone: 'primary' | 'danger' }>> = {
   under_review: { label: 'Start review', tone: 'primary' },

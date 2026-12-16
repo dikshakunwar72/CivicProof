@@ -1,4 +1,5 @@
-import { ArrowLeft, Building2, CheckCircle2, MapPin, User } from 'lucide-react'
+import { ArrowLeft, Building2, CheckCircle2, ExternalLink, MapPin, User } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { getIssue } from '../api/issues'
 import { useAuth } from '../auth/AuthContext'
@@ -9,6 +10,10 @@ import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
 import { useApi } from '../lib/hooks'
 import { formatDate } from '../lib/labels'
+
+// The map library is large: load it only when a case page is opened, in its own file
+const IssueLocationMap = lazy(() =>
+  import('../components/IssueLocationMap').then((m) => ({ default: m.IssueLocationMap })))
 
 export function IssueDetailPage() {
   const { caseId = '' } = useParams() // from the URL /issues/:caseId
@@ -81,6 +86,16 @@ export function IssueDetailPage() {
               </div>
             </div>
           </dl>
+
+          <div className="space-y-1">
+            <Suspense fallback={<div className="h-56 animate-pulse rounded-md bg-slate-100" />}>
+              <IssueLocationMap key={issue.case_id} latitude={issue.latitude} longitude={issue.longitude} status={issue.status} />
+            </Suspense>
+            <a href={`https://www.openstreetmap.org/?mlat=${issue.latitude}&mlon=${issue.longitude}#map=18/${issue.latitude}/${issue.longitude}`}
+              target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-brand-600 hover:underline">
+              Open in OpenStreetMap <ExternalLink className="h-3 w-3" aria-hidden />
+            </a>
+          </div>
         </section>
 
         {/* Before/after photos and citizen verification: everyone sees this */}
