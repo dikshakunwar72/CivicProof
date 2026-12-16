@@ -938,3 +938,7 @@ script measured `document.documentElement.scrollWidth`: if a page is wider than 
 - Tried and **removed**: a "sticky" timeline. The screenshot showed it cut off long timelines, and usability beats a fancy effect.
 
 Checked with screenshots on desktop (1400 px) and phone (390 px): every page fits the screen, no sideways scrolling.
+
+**Decision: kept.** `git merge --ff-only redesign` on `main`. "Fast-forward" means main simply moved forward to the redesign commit,
+because nothing else had changed on main in between. Then the `redesign` branch was deleted (locally and on GitHub); its commits now live on `main`.
+The `design-classic` tag still points at the old design, if it's ever needed.
