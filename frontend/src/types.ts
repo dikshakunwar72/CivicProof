@@ -139,3 +139,38 @@ export interface IssueFilters {
   department?: string
   assigned_to?: 'me' | ''
 }
+
+export interface CountRow {
+  key?: string
+  label: string
+  count: number
+}
+
+/** GET /api/issues/analytics/ */
+export interface Analytics {
+  generated_at: string
+  totals: {
+    reported: number
+    open: number
+    verified: number
+    awaiting_verification: number
+    disputed: number
+    rejected: number
+  }
+  speed: {
+    median_hours_to_first_response: number | null
+    median_days_to_verified: number | null
+  }
+  claims: {
+    total: number
+    accepted: number
+    disputed: number
+    pending: number
+    /** % of decided "it's fixed" claims that citizens accepted; null if none decided yet */
+    acceptance_rate: number | null
+  }
+  by_status: CountRow[]
+  by_category: CountRow[]
+  by_place: CountRow[]
+  weekly: { week_start: string; reported: number; verified: number }[]
+}

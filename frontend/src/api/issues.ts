@@ -1,4 +1,4 @@
-import type { Category, IssueDetail, IssueFilters, IssueImage, IssueSummary, Verdict } from '../types'
+import type { Analytics, Category, IssueDetail, IssueFilters, IssueImage, IssueSummary, Verdict } from '../types'
 import { api } from './client'
 
 export async function listIssues(filters: IssueFilters = {}): Promise<IssueSummary[]> {
@@ -42,5 +42,10 @@ export async function verifyIssue(caseId: string, verdict: Verdict, comment: str
   form.append('comment', comment)
   if (photo) form.append('image', photo)
   const { data } = await api.post<IssueDetail>(`/issues/${caseId}/verify/`, form)
+  return data
+}
+
+export async function getAnalytics(): Promise<Analytics> {
+  const { data } = await api.get<Analytics>('/issues/analytics/')
   return data
 }

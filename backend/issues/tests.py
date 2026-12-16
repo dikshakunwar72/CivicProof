@@ -239,3 +239,25 @@ class EvidenceAndVerificationTests(APITestCase):
         self.assertIn('Only citizens', self.client.get(f'{self.url}/').json()['verify_blocked_reason'])
         self.client.force_authenticate(None)
         self.assertIn('Log in', self.client.get(f'{self.url}/').json()['verify_blocked_reason'])
+
+
+class AnalyticsTests(APITestCase):
+    def test_analytics_numbers(self):
+        reporter = User.objects.create_user('rep', 'rep@example.com', 'Strong-Pass-123')
+        officer = User.objects.create_user('off', 'off@example.com', 'Strong-Pass-123', role=User.Role.AUTHORITY)
+        common = dict(description='x', latitude='27.7', longitude='85.3', reporter=reporter)
+        a = Issue.objects.create(title='A', category='road', area='Ward 1, Kathmandu', **common)
+        Issue.objects.create(title='B', category='road', area='Ward 2, Kathmandu', **common)
+        Issue.objects.create(title='C', category='water', area='Ward 3, Pokhara', **common)
+        a.change_status(Issue.Status.UNDER_REVIEW, officer)
+
+        r = self.client.get('/api/issues/analytics/')  # public: no login needed
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(data['totals']['reported'], 3)
+        self.assertEqual(data['totals']['open'], 3)
+        self.assertEqual(data['by_place'][0], {'label': 'Kathmandu', 'count': 2})
+        self.assertEqual([c['key'] for c in data['by_category']], ['road', 'water'])  # zero categories dropped
+        self.assertIsNotNone(data['speed']['median_hours_to_first_response'])
+        self.assertIsNone(data['claims']['acceptance_rate'])  # no evidence yet: no rate, not 0%
+        self.assertEqual(sum(w['reported'] for w in data['weekly']), 3)

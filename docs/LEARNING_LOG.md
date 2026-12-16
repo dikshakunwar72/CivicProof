@@ -831,3 +831,42 @@ so it put Leaflet in **one shared `map` chunk** (≈153 kB) that is downloaded o
 Leaflet's CSS (`.leaflet-popup-content p { margin: … }`, `.leaflet-container a { color: … }`) is **un-layered**, while Tailwind v4 puts utilities
 in a CSS `@layer`, and un-layered CSS always wins over layered CSS. Fix inside the popup: Tailwind's **important suffix** (`m-0!`, `text-brand-600!`)
 and flex `gap` instead of `space-y` margins.
+
+---
+
+## Step 14: Analytics charts (Recharts)
+
+**Goal:** a public `/analytics` page with accountability numbers: workload, speed, and **how often citizens accept officials' "it's fixed" claims**.
+
+### Backend: `GET /api/issues/analytics/` (`issues/analytics.py`)
+One endpoint does all the maths, computed from the same public records as the case pages:
+- **Totals**: reported, open, verified, awaiting, disputed, rejected.
+- **Speed (medians)**: hours from report to the first official action; days from report to a *citizen-verified* fix.
+  **Median, not average:** one case that took 6 months would drag an average up and hide how long a *typical* case takes.
+- **Claims**: each round of evidence is one "it's fixed" claim. Accepted / disputed / waiting, plus the **acceptance rate** among decided claims.
+  `None` (shown as "-") when nothing has been decided yet, because "0%" would be a false statement.
+- **By status** (lifecycle order), **by category** and **by place** (largest first; ties alphabetical so the chart doesn't reshuffle; zero categories dropped).
+  "Place" is the last part of the reported area ("Ward 10, Chaubiskothi, **Bharatpur**").
+- **Weekly**: reported vs verified for the last 6 weeks.
+- `collections.Counter` counts things; `statistics.median` gives medians. Plain Python is fine at this size; with millions of rows we'd use SQL aggregation.
+- New test (23 total ✅).
+
+### Frontend: Recharts 3.11 (`npm install recharts`)
+- Checked the **current docs** first: in Recharts 3.3+ charts size themselves with the `responsive` prop (instead of wrapping in
+  `ResponsiveContainer`), and custom tooltips are typed `TooltipContentProps`. TypeScript then caught a type mistake
+  (`TooltipContentProps<number, string>` is too narrow: a tooltip must accept every value type), fixed by using the defaults.
+- **Chart design rules followed** (a data-visualisation checklist):
+  - Headline numbers → **stat tiles**, not one-bar charts.
+  - Breakdowns → **horizontal bars in ONE colour**, value at the tip. Colouring bars by size would repeat what length already shows.
+  - Trend → **2 lines** in a **validated colour-blind-safe pair** (blue `#257de0` + orange `#f47230`, checked with a palette validator script
+    against our white cards). Orange is low-contrast on white, so it **must** come with a legend and a table view.
+  - Thin bars (16px), 4px rounded end, square at the baseline; 2px lines; dots with a 2px white ring; hairline solid gridlines.
+  - **Text never uses the series colour** (legend text is grey; the coloured line beside it carries identity).
+  - **Every chart has a "View as table" twin** (`<details>`), so no value depends on colour or hover.
+  - Tooltip: value in bold first, name second, a short coloured line as the key; hovering anywhere on a bar's row or a week works.
+- Shared pieces: `lib/chartTheme.ts` (colours and sizes in one place), `components/Charts.tsx` (`ChartCard`, `ChartTooltip`, `RankedBars`).
+- **Lazy-loaded** like the maps: Recharts (~456 kB) downloads only when someone opens Analytics.
+
+### Looking at the result
+Took a screenshot with **headless Microsoft Edge** (`msedge --headless --screenshot`) and checked it by eye. It found two problems the code checks missed:
+coloured legend text, and grid cards stretching to equal height (big empty gap). Fixed with a legend `formatter` and `items-start`.

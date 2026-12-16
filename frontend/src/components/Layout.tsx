@@ -30,6 +30,7 @@ export function Layout() {
           <nav className="flex items-center gap-1">
             <NavLink to="/" end className={navClass}>Issues</NavLink>
             <NavLink to="/map" className={navClass}>Map</NavLink>
+            <NavLink to="/analytics" className={navClass}>Analytics</NavLink>
             {(user?.role === 'authority' || user?.role === 'admin') && (
               <NavLink to="/dashboard" className={navClass}>Dashboard</NavLink>
             )}

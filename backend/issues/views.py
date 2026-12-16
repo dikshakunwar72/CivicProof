@@ -15,6 +15,7 @@ from .serializers import (
     IssueDetailSerializer, IssueImageSerializer, IssueListSerializer, StatusChangeSerializer, VerifySerializer,
 )
 from .uploads import upload_image
+from .analytics import build_analytics
 from .services import record_verification, submit_evidence
 from .workflow import can_submit_evidence, verification_block_reason
 
@@ -29,6 +30,7 @@ class IssueViewSet(mixins.ListModelMixin,
     GET  /api/issues/                    public feed (filters: ?category= &status=a,b &area= &search=
                                           &department=<id> &assigned_to=me)
     GET  /api/issues/stats/              counts per status (public)
+    GET  /api/issues/analytics/          numbers for the public analytics page
     GET  /api/issues/CP-00042/           public case page (plain /api/issues/42/ works too)
     POST /api/issues/                    report a new issue (logged in)
     POST /api/issues/CP-00042/images/    add a photo to your own report
@@ -176,6 +178,12 @@ class IssueViewSet(mixins.ListModelMixin,
         counts = {s.value: 0 for s in Issue.Status}
         counts.update({row['status']: row['count'] for row in rows})
         return Response({'total': sum(counts.values()), 'by_status': counts})
+
+
+    @action(detail=False, methods=['get'])
+    def analytics(self, request):
+        """Public accountability numbers: workload, speed, and how often citizens accept official fixes."""
+        return Response(build_analytics())
 
 
 class DepartmentViewSet(viewsets.ReadOnlyModelViewSet):
