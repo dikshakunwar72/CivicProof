@@ -7,13 +7,14 @@ import { Link } from 'react-router'
 import { listIssues } from '../api/issues'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
-import { useApi } from '../lib/hooks'
+import { useApi, usePageTitle } from '../lib/hooks'
 import { CATEGORIES, STATUSES, STATUS_COLORS } from '../lib/labels'
 import { NEPAL_BOUNDS, NEPAL_CENTER, OSM_ATTRIBUTION, OSM_TILES } from '../lib/map'
 import type { Category, IssueSummary, Status } from '../types'
 
 /** Public map of every issue in Nepal. Pin colour = status; the legend doubles as a filter. */
 export function MapPage() {
+  usePageTitle('Issue map')
   const { data: issues, error, reload } = useApi('map-issues', () => listIssues())
   const [hidden, setHidden] = useState<Status[]>([])
   const [category, setCategory] = useState<Category | ''>('')

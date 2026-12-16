@@ -9,8 +9,10 @@ import { PhotoPicker, type Photo } from '../components/PhotoPicker'
 import { CATEGORIES } from '../lib/labels'
 import type { LatLng } from '../lib/map'
 import type { Category } from '../types'
+import { usePageTitle } from '../lib/hooks'
 
 export function ReportIssuePage() {
+  usePageTitle('Report an issue')
   const navigate = useNavigate()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')

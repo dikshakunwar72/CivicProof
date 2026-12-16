@@ -1,14 +1,16 @@
-import { ImageOff, MapPin, Search } from 'lucide-react'
+import { BadgeCheck, Camera, ImageOff, ListChecks, Map as MapIcon, MapPin, PlusCircle, Search } from 'lucide-react'
 import { useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
+import { getStats } from '../api/authority'
 import { listIssues } from '../api/issues'
 import { StatusBadge } from '../components/StatusBadge'
 import { Empty, ErrorBox, Loading } from '../components/States'
-import { useApi, useDebounced } from '../lib/hooks'
+import { useApi, useDebounced, usePageTitle } from '../lib/hooks'
 import { CATEGORIES, STATUSES, formatDate } from '../lib/labels'
 import type { IssueFilters } from '../types'
 
 export function IssueFeedPage() {
+  usePageTitle()
   const [filters, setFilters] = useState<IssueFilters>({ category: '', status: '', search: '' })
   // Wait until typing pauses before searching, instead of one request per keystroke
   const query = useDebounced(filters, 250)
@@ -20,11 +22,11 @@ export function IssueFeedPage() {
 
   return (
     <div className="space-y-6">
+      <Hero />
+
       <div>
-        <h1 className="text-2xl font-bold text-brand-900">Public issues</h1>
-        <p className="text-sm text-slate-600">
-          Every report, every update and every resolution claim is public, and fixes count only once citizens verify them.
-        </p>
+        <h2 className="text-xl font-bold text-brand-900">Public issues</h2>
+        <p className="text-sm text-slate-600">Every report, every update and every resolution claim is public.</p>
       </div>
 
       {/* Filters */}
@@ -66,10 +68,12 @@ export function IssueFeedPage() {
               <Link to={`/issues/${issue.case_id}`}
                 className="flex h-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:border-brand-500 hover:shadow-md">
                 {issue.thumbnail ? (
-                  <img src={issue.thumbnail} alt="" className="h-40 w-full object-cover" />
+                  // loading="lazy": the browser downloads photos only as they scroll into view
+                  <img src={issue.thumbnail} alt="" loading="lazy" className="h-40 w-full object-cover" />
                 ) : (
-                  <div className="flex h-40 items-center justify-center bg-slate-100 text-slate-400">
-                    <ImageOff className="h-8 w-8" aria-hidden />
+                  <div className="flex h-40 flex-col items-center justify-center gap-1 bg-slate-100 text-slate-400">
+                    <ImageOff className="h-7 w-7" aria-hidden />
+                    <span className="text-xs">No photo with this report</span>
                   </div>
                 )}
                 <div className="flex flex-1 flex-col gap-2 p-4">
@@ -93,5 +97,58 @@ export function IssueFeedPage() {
         </ul>
       )}
     </div>
+  )
+}
+
+const STEPS = [
+  { icon: Camera, title: 'Report', text: 'Photograph the problem and pin it on the map. It gets a public case number.' },
+  { icon: ListChecks, title: 'Track', text: 'Every official action is added to a public timeline that nobody can edit.' },
+  { icon: BadgeCheck, title: 'Verify', text: 'Officials post proof of the fix. It only counts when citizens confirm it.' },
+]
+
+/** The first thing a visitor sees: what CivicProof is, in one screen. */
+function Hero() {
+  const stats = useApi('home-stats', () => getStats())
+  const total = stats.data?.total
+  const verified = stats.data?.by_status.verified
+
+  return (
+    <section className="overflow-hidden rounded-xl bg-brand-900 text-white">
+      <div className="space-y-6 p-6 sm:p-8">
+        <div className="space-y-3">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Report it. Track it. Verify it.</h1>
+          <p className="max-w-2xl text-brand-100">
+            A public record of civic problems across Nepal: potholes, broken streetlights, blocked drains.
+            Officials can say a problem is fixed, but <strong className="text-white">only citizens can confirm it</strong>.
+          </p>
+          {total !== undefined && (
+            <p className="text-sm text-brand-100">
+              <span className="font-semibold text-white">{total}</span> issues reported ·{' '}
+              <span className="font-semibold text-white">{verified}</span> fixes verified by citizens
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <Link to="/report" className="inline-flex items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-semibold text-brand-900 hover:bg-brand-50">
+            <PlusCircle className="h-4 w-4" aria-hidden /> Report an issue
+          </Link>
+          <Link to="/map" className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/40 hover:bg-white/10">
+            <MapIcon className="h-4 w-4" aria-hidden /> See the map
+          </Link>
+        </div>
+
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {STEPS.map(({ icon: Icon, title, text }, i) => (
+            <li key={title} className="rounded-lg bg-white/10 p-4">
+              <p className="flex items-center gap-2 font-semibold">
+                <Icon className="h-5 w-5 text-brand-100" aria-hidden /> {i + 1}. {title}
+              </p>
+              <p className="mt-1 text-sm text-brand-100">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   )
 }

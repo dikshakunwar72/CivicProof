@@ -43,3 +43,13 @@ export function useDebounced<T>(value: T, delay = 300): T {
   }, [value, delay])
   return debounced
 }
+
+const DEFAULT_TITLE = 'CivicProof: Report it. Track it. Verify it.'
+
+/** Sets the browser tab title for the current page, e.g. "Issue map · CivicProof". */
+export function usePageTitle(title?: string) {
+  useEffect(() => {
+    // Changing something outside React (the document) is exactly what useEffect is for
+    document.title = title ? `${title} · CivicProof` : DEFAULT_TITLE
+  }, [title])
+}

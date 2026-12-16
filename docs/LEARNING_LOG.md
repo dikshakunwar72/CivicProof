@@ -870,3 +870,35 @@ One endpoint does all the maths, computed from the same public records as the ca
 ### Looking at the result
 Took a screenshot with **headless Microsoft Edge** (`msedge --headless --screenshot`) and checked it by eye. It found two problems the code checks missed:
 coloured legend text, and grid cards stretching to equal height (big empty gap). Fixed with a legend `formatter` and `items-start`.
+
+---
+
+## Step 15: Polish (phones, home page, details)
+
+**Approach: measure first, then fix.** Instead of guessing, every page was screenshotted at **phone size (390 px)** and desktop size, and the
+script measured `document.documentElement.scrollWidth`: if a page is wider than the screen, people can scroll sideways (a classic mobile bug).
+
+### Tooling lessons (worth remembering)
+- Desktop Edge has a **minimum window width (~500 px)**, so `--window-size=390,…` silently lays the page out wider and crops it. Wrong tool.
+- Real phone testing = **device emulation**. Used **Playwright** (`playwright-core`, installed in a scratch folder, *not* in the project)
+  driving the already-installed Edge (`channel: 'msedge'`) with `viewport: {width: 390}, isMobile: true`.
+- **Git Bash path conversion:** arguments that look like Unix paths are rewritten for Windows programs, so `home=/` became
+  `home=D:/Program Files/Git/`! That silently broke the first attempts. Fix: `MSYS_NO_PATHCONV=1`.
+- Screenshots of logged-in pages: the script logs in through the real API and puts the tokens in `localStorage` before the page loads (`addInitScript`).
+
+### What the screenshots found, and the fixes
+1. **Every page was 422 px wide on a 390 px phone.** Cause: the header (6 links + a button) didn't fit.
+   Fix: a **responsive header**. On phones (below Tailwind's `md` = 768 px), the logo, a compact "Report" button and a **☰ menu button**.
+   The menu lists all links and the account. On desktop, the same one-row header as before.
+   - `hidden md:flex` / `md:hidden` show one version or the other by screen width.
+   - Accessibility: `aria-expanded` (is the menu open?), `aria-controls` (which element it opens), `aria-label` ("Open menu"/"Close menu").
+   - Each link closes the menu on click, so it doesn't stay open on the next page.
+   - Re-measured: **all pages exactly 390 px** ✅
+2. **Dashboard table too cramped on phones** (one word per line). Fix: on phones, show a **card per case**; on `md`+, the full table.
+3. **Home page didn't explain the idea.** Added an introduction section: "Report it. Track it. Verify it.", one sentence on what makes
+   CivicProof different ("only citizens can confirm it"), live numbers from `/api/issues/stats/`, two buttons (Report / See the map),
+   and the 3 steps. Stacks on phones, one row on desktop.
+4. **Browser tab titles:** a `usePageTitle()` hook sets `document.title` per page (e.g. "CP-00059: Dangerous pothole… · CivicProof").
+   Changing something outside React (the document) is what `useEffect` is for.
+5. Feed cards: `loading="lazy"` on photos (downloaded only as they scroll into view) and a clearer "No photo with this report" placeholder.
+   (Side effect: full-page screenshots show lazy photos far down the page as blank, because the screenshot never scrolls. That isn't a bug.)

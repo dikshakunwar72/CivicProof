@@ -5,10 +5,12 @@ import type { RegisterData } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Field, FormError, primaryButton } from '../components/Form'
+import { usePageTitle } from '../lib/hooks'
 
 const EMPTY: RegisterData = { username: '', email: '', password: '', first_name: '', last_name: '', phone: '' }
 
 export function RegisterPage() {
+  usePageTitle('Sign up')
   const { user, register } = useAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState<RegisterData>(EMPTY)

@@ -4,7 +4,7 @@ import { getStats } from '../api/authority'
 import { listIssues } from '../api/issues'
 import { StatusBadge } from '../components/StatusBadge'
 import { Empty, ErrorBox, Loading } from '../components/States'
-import { useApi } from '../lib/hooks'
+import { useApi, usePageTitle } from '../lib/hooks'
 import { formatDate } from '../lib/labels'
 import type { Status } from '../types'
 
@@ -18,6 +18,7 @@ const QUEUES: { id: string; label: string; statuses: Status[]; hint: string; acc
 ]
 
 export function DashboardPage() {
+  usePageTitle('Authority dashboard')
   const [queueId, setQueueId] = useState('new')
   const [onlyMine, setOnlyMine] = useState(false)
   const queue = QUEUES.find((q) => q.id === queueId)!
@@ -68,7 +69,27 @@ export function DashboardPage() {
         ) : issues.data!.length === 0 ? (
           <div className="p-4"><Empty title="Nothing in this queue">Nice work! 🎉</Empty></div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Phones: one card per case (a 6-column table doesn't fit on a small screen) */}
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {issues.data!.map((issue) => (
+              <li key={issue.id}>
+                <Link to={`/issues/${issue.case_id}`} className="block space-y-1 px-4 py-3 hover:bg-slate-50">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-brand-600">{issue.case_id}</span>
+                    <StatusBadge status={issue.status} label={issue.status_label} />
+                  </div>
+                  <p className="font-medium text-slate-900">{issue.title}</p>
+                  <p className="text-xs text-slate-500">
+                    {issue.area || '-'} · {issue.department ?? 'Unassigned'} · {formatDate(issue.updated_at)}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          {/* Tablets and desktops: the full table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
                 <tr>
@@ -99,6 +120,7 @@ export function DashboardPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>

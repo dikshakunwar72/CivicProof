@@ -4,8 +4,10 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Field, FormError, primaryButton } from '../components/Form'
+import { usePageTitle } from '../lib/hooks'
 
 export function LoginPage() {
+  usePageTitle('Log in')
   const { user, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()

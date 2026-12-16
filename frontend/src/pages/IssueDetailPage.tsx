@@ -8,7 +8,7 @@ import { CreditedPhoto } from '../components/CreditedPhoto'
 import { ProofSection } from '../components/ProofSection'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
-import { useApi } from '../lib/hooks'
+import { useApi, usePageTitle } from '../lib/hooks'
 import { formatDate } from '../lib/labels'
 
 // The map library is large: load it only when a case page is opened, in its own file
@@ -20,6 +20,7 @@ export function IssueDetailPage() {
   const { user } = useAuth()
   // The key includes the user, so logging in/out re-fetches (available actions depend on who asks)
   const { data: issue, error, reload, mutate } = useApi(`${caseId}:${user?.id ?? 'anon'}`, () => getIssue(caseId))
+  usePageTitle(issue ? `${issue.case_id}: ${issue.title}` : caseId)
   const isStaff = user?.role === 'authority' || user?.role === 'admin'
   // A message passed by the previous page, e.g. "Thank you! Your report is public as CP-00007."
   const notice = (useLocation().state as { notice?: string } | null)?.notice

@@ -3,7 +3,7 @@ import { getAnalytics } from '../api/issues'
 import { ChartCard, ChartTooltip, RankedBars } from '../components/Charts'
 import { ErrorBox, Loading } from '../components/States'
 import { CHART, tickStyle } from '../lib/chartTheme'
-import { useApi } from '../lib/hooks'
+import { useApi, usePageTitle } from '../lib/hooks'
 import type { Analytics } from '../types'
 
 const weekLabel = (iso: string) =>
@@ -11,6 +11,7 @@ const weekLabel = (iso: string) =>
 
 /** Public accountability numbers. Every figure comes from the same records the case pages show. */
 export function AnalyticsPage() {
+  usePageTitle('Analytics')
   const { data, error, reload } = useApi('analytics', getAnalytics)
   if (error) return <ErrorBox message={error} onRetry={reload} />
   if (!data) return <Loading text="Loading analytics…" />
