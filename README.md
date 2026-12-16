@@ -70,41 +70,16 @@ Nobody can sign up as an official. Self sign-up always creates a citizen account
 
 ## Tech stack
 
-### Frontend
-| Technology | Version | Used for |
-|---|---|---|
-| [React](https://react.dev) | 19 | Building the user interface from components |
-| [TypeScript](https://www.typescriptlang.org) | 7 | JavaScript with types, which catches mistakes before the app runs |
-| [Vite](https://vite.dev) | 8 | Development server and production build |
-| [Tailwind CSS](https://tailwindcss.com) | 4 | Styling, the light/dark theme and the responsive layout |
-| [React Router](https://reactrouter.com) | 8 | Pages and URLs (`/`, `/map`, `/issues/CP-00069`, …) |
-| [Axios](https://axios-http.com) | 1 | Calls to the backend, with automatic login-token refresh |
-| [Leaflet](https://leafletjs.com) + [React Leaflet](https://react-leaflet.js.org) | 1.9 / 5 | Interactive maps with [OpenStreetMap](https://www.openstreetmap.org) tiles |
-| [Recharts](https://recharts.org) | 3 | Charts on the analytics page |
-| [Lucide](https://lucide.dev) | 1 | Icons |
-| Plus Jakarta Sans + Noto Sans Devanagari | | Fonts for English and Nepali text (self-hosted with Fontsource) |
-| [Oxlint](https://oxc.rs) | 1 | Linter (finds code problems) |
-
-### Backend
-| Technology | Version | Used for |
-|---|---|---|
-| [Python](https://www.python.org) | 3.12+ | Programming language |
-| [Django](https://www.djangoproject.com) | 6.1 | Web framework: database models, admin panel, security |
-| [Django REST Framework](https://www.django-rest-framework.org) | 3.18 | The JSON API, permissions and rate limiting |
-| [Simple JWT](https://django-rest-framework-simplejwt.readthedocs.io) | 5.5 | Login with JSON Web Tokens |
-| [PostgreSQL](https://www.postgresql.org) + psycopg | 3.3 (driver) | Database |
-| [Cloudinary](https://cloudinary.com) | 1.48 (SDK) | Storing and serving uploaded photos |
-| [Pillow](https://python-pillow.org) | 13 | Checking that uploads really are images |
-| django-cors-headers | 4.9 | Lets the frontend (another address) call the API |
-| python-dotenv | 1.2 | Reads secret settings from the `.env` file |
-
-### Services and data
-| Service | Used for |
+| Part | Technology |
 |---|---|
-| [OpenStreetMap](https://www.openstreetmap.org) | Map tiles (free, no key) |
-| [MyMemory](https://mymemory.translated.net) | Translating text people write, English ⇄ Nepali (free, no key; results cached in the database) |
-| [Cloudinary](https://cloudinary.com) | Photo hosting (free account) |
-| [Wikimedia Commons](https://commons.wikimedia.org) | Openly licensed demo photos |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Backend | Python, Django, Django REST Framework |
+| Database | PostgreSQL |
+| Login | JWT (JSON Web Tokens) |
+| Maps | Leaflet with OpenStreetMap |
+| Charts | Recharts |
+| Photo storage | Cloudinary |
+| Translation | English/Nepali dictionaries, plus MyMemory for text people write |
 
 ## Security
 
