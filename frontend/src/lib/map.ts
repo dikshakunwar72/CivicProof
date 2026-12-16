@@ -16,3 +16,4 @@ export const NEPAL_CENTER: [number, number] = [28.3, 84.1]
 
 export const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 export const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+

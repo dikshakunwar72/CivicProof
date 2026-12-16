@@ -1,34 +1,71 @@
-import { latLngBounds } from 'leaflet'
+import { latLngBounds, type Map as LeafletMap, type Marker as LeafletMarker } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { ArrowRight } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet'
+import { ArrowRight, ImageOff, LayoutGrid, Maximize2, MapPin, Search, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MapContainer, Marker, Popup, TileLayer, ZoomControl } from 'react-leaflet'
 import { Link } from 'react-router'
 import { listIssues } from '../api/issues'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
 import { useApi, usePageTitle } from '../lib/hooks'
-import { CATEGORIES, STATUSES, STATUS_COLORS } from '../lib/labels'
+import { CATEGORY_ICONS } from '../lib/icons'
+import { CATEGORIES, STATUSES, STATUS_COLORS, timeAgo } from '../lib/labels'
 import { NEPAL_BOUNDS, NEPAL_CENTER, OSM_ATTRIBUTION, OSM_TILES } from '../lib/map'
+import { issuePin } from '../lib/mapPins'
 import type { Category, IssueSummary, Status } from '../types'
 
-/** Public map of every issue in Nepal. Pin colour = status; the legend doubles as a filter. */
+const OPEN: Status[] = ['submitted', 'under_review', 'assigned', 'in_progress', 'awaiting_verification', 'disputed']
+const position = (i: IssueSummary): [number, number] => [Number(i.latitude), Number(i.longitude)]
+
+/**
+ * The public map: every issue across Nepal, linked to a list.
+ * Click a list item → the map flies there and opens the case card. Hover → its pin grows.
+ */
 export function MapPage() {
   usePageTitle('Issue map')
   const { data: issues, error, reload } = useApi('map-issues', () => listIssues())
   const [hidden, setHidden] = useState<Status[]>([])
   const [category, setCategory] = useState<Category | ''>('')
+  const [search, setSearch] = useState('')
+  const [hovered, setHovered] = useState<number | null>(null)
+  const [map, setMap] = useState<LeafletMap | null>(null)
+  // Leaflet marker objects by issue id, so the list can open a pin's popup
+  const markers = useRef(new Map<number, LeafletMarker>())
 
-  // useMemo: only recompute when the data or filters change, not on every render
-  const visible = useMemo(
-    () => (issues ?? []).filter((i) => !hidden.includes(i.status) && (!category || i.category === category)),
-    [issues, hidden, category],
-  )
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return (issues ?? []).filter((i) =>
+      !hidden.includes(i.status)
+      && (!category || i.category === category)
+      && (!q || `${i.title} ${i.area} ${i.case_id}`.toLowerCase().includes(q)))
+  }, [issues, hidden, category, search])
+
   const counts = useMemo(() => {
     const c = {} as Record<Status, number>
     for (const i of issues ?? []) c[i.status] = (c[i.status] ?? 0) + 1
     return c
   }, [issues])
+
+  const fitAll = useCallback((list: IssueSummary[]) => {
+    if (!map || list.length === 0) return
+    map.flyToBounds(latLngBounds(list.map(position)), { padding: [50, 50], maxZoom: 13, duration: 0.8 })
+  }, [map])
+
+  // When the data first arrives (or the map is ready), show all issues
+  useEffect(() => {
+    if (issues) fitAll(issues)
+  }, [issues, fitAll])
+
+  function focus(issue: IssueSummary) {
+    if (!map) return
+    map.flyTo(position(issue), 15, { duration: 1.2 })
+    // Open the card once the flight has finished (opening it earlier would fight the animation)
+    map.once('moveend', () => markers.current.get(issue.id)?.openPopup())
+    // On phones the map is above the list: scroll back up to it
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+      map.getContainer().scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }
 
   const toggle = (status: Status) =>
     setHidden((h) => (h.includes(status) ? h.filter((s) => s !== status) : [...h, status]))
@@ -36,78 +73,175 @@ export function MapPage() {
   if (error) return <ErrorBox message={error} onRetry={reload} />
   if (!issues) return <Loading text="Loading map…" />
 
+  const open = OPEN.reduce((sum, s) => sum + (counts[s] ?? 0), 0)
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-5">
+      {/* Header with live counters */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
+          <p className="text-xs font-bold tracking-widest text-brand-600 uppercase">Live across Nepal</p>
           <h1 className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">Issue map</h1>
-          <p className="text-sm text-slate-600">
-            {visible.length} of {issues.length} issues shown. Click a pin for details.
-          </p>
+          <p className="text-sm text-slate-600">Every reported problem, where it is, and whether its fix has been verified.</p>
         </div>
-        <select value={category} onChange={(e) => setCategory(e.target.value as Category | '')} aria-label="Category"
-          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none">
-          <option value="">All categories</option>
-          {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-        </select>
+        <dl className="flex gap-2">
+          <Counter label="Open" value={open} color="#176a83" />
+          <Counter label="Disputed" value={counts.disputed ?? 0} color={STATUS_COLORS.disputed} />
+          <Counter label="Verified" value={counts.verified ?? 0} color={STATUS_COLORS.verified} />
+        </dl>
       </div>
 
-      {/* Legend: click a status to hide/show its pins */}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Show or hide statuses">
-        {STATUSES.map(({ value, label }) => {
-          const off = hidden.includes(value)
-          return (
-            <button key={value} type="button" onClick={() => toggle(value)} aria-pressed={!off}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
-                off ? 'border-slate-200 bg-slate-50 text-slate-400 line-through' : 'border-slate-300 bg-white text-slate-700'}`}>
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: off ? '#cbd5e1' : STATUS_COLORS[value] }} />
-              {label} <span className="text-slate-400">{counts[value] ?? 0}</span>
+      {/* Category chips */}
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Category">
+        <Chip active={!category} onClick={() => setCategory('')} icon={LayoutGrid} label="All" />
+        {CATEGORIES.map((c) => (
+          <Chip key={c.value} active={category === c.value} onClick={() => setCategory(c.value)}
+            icon={CATEGORY_ICONS[c.value]} label={c.label} />
+        ))}
+      </div>
+
+      <div className="grid gap-5 lg:h-[72vh] lg:min-h-[560px] lg:grid-cols-[360px_1fr]">
+        {/* Map (first on phones, right on desktop) */}
+        <div className="relative h-[60vh] min-h-96 overflow-hidden rounded-3xl shadow-lift ring-1 ring-slate-200 lg:order-2 lg:h-full">
+          <MapContainer center={NEPAL_CENTER} zoom={7} minZoom={6} maxBounds={NEPAL_BOUNDS} maxBoundsViscosity={0.8}
+            zoomControl={false} ref={setMap} className="cp-muted-map h-full w-full">
+            {/* Standard OpenStreetMap tiles, softened with a CSS filter (see index.css) so the coloured pins stand out */}
+            <TileLayer url={OSM_TILES} attribution={OSM_ATTRIBUTION} />
+            <ZoomControl position="bottomright" />
+            {visible.map((issue) => (
+              <Marker key={issue.id} position={position(issue)} icon={issuePin(issue.status, issue.category, hovered === issue.id)}
+                zIndexOffset={hovered === issue.id ? 1000 : 0} title={issue.title}
+                ref={(m) => { if (m) markers.current.set(issue.id, m); else markers.current.delete(issue.id) }}>
+                <Popup className="cp-popup" closeButton={false}>
+                  <PopupCard issue={issue} />
+                </Popup>
+              </Marker>
+            ))}
+          </MapContainer>
+
+          {/* Floating controls on top of the map (z-index above Leaflet's panes) */}
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex items-start justify-between gap-2">
+            <span className="pointer-events-auto rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-md backdrop-blur">
+              {visible.length} of {issues.length} issues
+            </span>
+            <button type="button" onClick={() => fitAll(visible.length ? visible : issues)}
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-md backdrop-blur hover:bg-white">
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden /> Show all
             </button>
-          )
-        })}
-      </div>
+          </div>
+        </div>
 
-      <div className="overflow-hidden rounded-lg border border-slate-200">
-        <MapContainer center={NEPAL_CENTER} zoom={7} minZoom={6} maxBounds={NEPAL_BOUNDS} maxBoundsViscosity={0.8}
-          className="h-[70vh] min-h-96 w-full">
-          <TileLayer url={OSM_TILES} attribution={OSM_ATTRIBUTION} />
-          <FitToIssues issues={issues} />
-          {visible.map((issue) => <IssuePin key={issue.id} issue={issue} />)}
-        </MapContainer>
+        {/* Side panel: status toggles + linked list */}
+        <aside className="card flex min-h-0 flex-col overflow-hidden lg:order-1">
+          <div className="space-y-3 border-b border-slate-100 p-4">
+            <label className="relative block">
+              <span className="sr-only">Search the map</span>
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search title, place, case…"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-sm focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-100 focus:outline-none" />
+            </label>
+            {/* Legend = filter: tap a status to hide/show its pins */}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show or hide statuses">
+              {STATUSES.filter(({ value }) => counts[value]).map(({ value, label }) => {
+                const off = hidden.includes(value)
+                return (
+                  <button key={value} type="button" onClick={() => toggle(value)} aria-pressed={!off}
+                    className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition ${
+                      off ? 'bg-slate-50 text-slate-400 line-through ring-slate-200' : 'bg-white text-slate-700 ring-slate-200 hover:ring-slate-300'}`}>
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: off ? '#cbd5e1' : STATUS_COLORS[value] }} aria-hidden />
+                    {label} <span className="text-slate-400">{counts[value]}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto" aria-label="Issues on the map">
+            {visible.length === 0 && <li className="p-6 text-center text-sm text-slate-500">No issues match these filters.</li>}
+            {visible.map((issue) => (
+              <li key={issue.id}>
+                <button type="button" onClick={() => focus(issue)}
+                  onMouseEnter={() => setHovered(issue.id)} onMouseLeave={() => setHovered(null)}
+                  onFocus={() => setHovered(issue.id)} onBlur={() => setHovered(null)}
+                  className="flex w-full gap-3 p-3 text-left transition hover:bg-brand-50/60 focus:bg-brand-50/60 focus:outline-none">
+                  <Thumb issue={issue} />
+                  <span className="min-w-0 flex-1 space-y-1">
+                    <span className="block truncate text-sm font-bold text-slate-900">{issue.title}</span>
+                    <span className="flex items-center gap-1 truncate text-xs text-slate-500">
+                      <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {issue.area || 'Location pinned'}
+                    </span>
+                    <span className="flex items-center justify-between gap-2">
+                      <StatusBadge status={issue.status} label={issue.status_label} />
+                      <span className="shrink-0 text-[11px] whitespace-nowrap text-slate-400">{timeAgo(issue.created_at)}</span>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
       </div>
     </div>
   )
 }
 
-function IssuePin({ issue }: { issue: IssueSummary }) {
+function Counter({ label, value, color }: { label: string; value: number; color: string }) {
   return (
-    <CircleMarker center={[Number(issue.latitude), Number(issue.longitude)]} radius={9}
-      pathOptions={{ color: '#ffffff', weight: 2, fillColor: STATUS_COLORS[issue.status], fillOpacity: 0.95 }}>
-      {/* react-leaflet renders popup content with React, so <Link> works inside it */}
-      <Popup minWidth={220}>
-        {/* Leaflet's own CSS sets margins on <p> and colours <a>; the "!" makes our classes win */}
-        <div className="flex flex-col items-start gap-1.5 [&_p]:m-0!">
-          {issue.thumbnail && <img src={issue.thumbnail} alt="" className="h-28 w-full rounded object-cover" />}
-          <p className="font-mono text-xs text-slate-500">{issue.case_id}</p>
-          <p className="text-sm leading-snug font-semibold text-slate-900">{issue.title}</p>
-          <StatusBadge status={issue.status} label={issue.status_label} />
-          <p className="text-xs text-slate-500">{issue.area}</p>
-          <Link to={`/issues/${issue.case_id}`} className="inline-flex items-center gap-1 text-sm font-medium text-brand-600!">
-            Open case <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-          </Link>
-        </div>
-      </Popup>
-    </CircleMarker>
+    <div className="card min-w-20 px-4 py-2">
+      <dt className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} aria-hidden /> {label}
+      </dt>
+      <dd className="text-2xl font-extrabold text-slate-900">{value}</dd>
+    </div>
   )
 }
 
-/** Once the issues load, zoom the map so that all of them fit on screen. */
-function FitToIssues({ issues }: { issues: IssueSummary[] }) {
-  const map = useMap()
-  useEffect(() => {
-    if (issues.length === 0) return
-    const bounds = latLngBounds(issues.map((i) => [Number(i.latitude), Number(i.longitude)]))
-    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 })
-  }, [issues, map])
-  return null
+function Chip({ active, onClick, icon: Icon, label }: { active: boolean; onClick: () => void; icon: LucideIcon; label: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={active}
+      className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition ${
+        active ? 'bg-brand-900 text-white shadow-md shadow-brand-900/20' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900 hover:ring-slate-300'}`}>
+      <Icon className="h-4 w-4" aria-hidden /> {label}
+    </button>
+  )
+}
+
+function Thumb({ issue }: { issue: IssueSummary }) {
+  const Icon = CATEGORY_ICONS[issue.category]
+  return issue.thumbnail ? (
+    <img src={issue.thumbnail} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+  ) : (
+    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+      <Icon className="h-6 w-6" aria-hidden />
+    </span>
+  )
+}
+
+/** The card shown when a pin is clicked. Leaflet's own CSS styles <p> and <a>, so "!" makes our classes win. */
+function PopupCard({ issue }: { issue: IssueSummary }) {
+  const Icon = CATEGORY_ICONS[issue.category]
+  return (
+    <div className="[&_p]:m-0!">
+      {issue.thumbnail ? (
+        <img src={issue.thumbnail} alt="" className="h-32 w-full object-cover" />
+      ) : (
+        <div className="flex h-20 items-center justify-center gap-2 bg-slate-100 text-xs text-slate-400">
+          <ImageOff className="h-5 w-5" aria-hidden /> No photo
+        </div>
+      )}
+      <div className="flex flex-col items-start gap-2 p-4">
+        <div className="flex w-full items-center justify-between gap-2">
+          <StatusBadge status={issue.status} label={issue.status_label} />
+          <span className="font-mono text-[11px] text-slate-400">{issue.case_id}</span>
+        </div>
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-600"><Icon className="h-3.5 w-3.5" aria-hidden /> {issue.category_label}</p>
+        <p className="text-sm leading-snug font-bold text-slate-900">{issue.title}</p>
+        <p className="text-xs text-slate-500">{issue.area}</p>
+        <Link to={`/issues/${issue.case_id}`}
+          className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white! hover:bg-brand-700">
+          Open case <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </div>
+    </div>
+  )
 }

@@ -942,3 +942,27 @@ Checked with screenshots on desktop (1400 px) and phone (390 px): every page fit
 **Decision: kept.** `git merge --ff-only redesign` on `main`. "Fast-forward" means main simply moved forward to the redesign commit,
 because nothing else had changed on main in between. Then the `redesign` branch was deleted (locally and on GitHub); its commits now live on `main`.
 The `design-classic` tag still points at the old design, if it's ever needed.
+
+---
+
+## Step 15c: Map page redesign ("command centre")
+
+**Goal:** a map page that feels professional and unique, not a plain embedded map.
+
+- **Linked list + map.** A side panel lists the issues (thumbnail, title, place, status, "x days ago"). Clicking an item makes the map
+  **fly** there (`map.flyTo`) and opens that pin's card *after* the flight ends (`map.once('moveend', …)`, because opening it during the animation
+  would fight the camera). Hovering an item makes its pin grow (`hovered` state → a bigger icon + `zIndexOffset` so it's on top).
+  To open a pin from the list, the page keeps the Leaflet marker objects in a **`useRef(new Map())`**, filled by each `<Marker ref={…}>`.
+  A ref stores values that must survive re-renders but don't need to cause one.
+- **Custom pins (`lib/mapPins.ts`).** Leaflet's `DivIcon` is a pin made of plain HTML. Each is a CSS teardrop (a square with one sharp corner,
+  rotated 45°) in the status colour, with the **category icon** inside. React draws the lucide icon once with `renderToStaticMarkup`
+  (React → HTML string), and icons are **cached** per status × category × hover state.
+- **Pulse ring** on pins that need attention (disputed, awaiting citizens): a CSS `@keyframes` animation on `::after`.
+  Turned off for people who chose "reduce motion" in their system settings (`@media (prefers-reduced-motion: reduce)`).
+- **Muted basemap.** I tried CARTO's "Voyager" tiles first; the screenshot showed **"API KEY REQUIRED"** across the map (CARTO now needs
+  an account key). I went back to free OpenStreetMap tiles with a CSS `filter: grayscale(.6) contrast(.9) brightness(1.06)` applied **only to the
+  tile layer**, which gives a calm, premium look and keeps the pins vivid.
+- **Popup card** restyled with a `className` on `<Popup>` (photo, status, category, title, place, full-width "Open case" button).
+- **Floating controls** over the map ("16 of 16 issues", "Show all" → `flyToBounds`), zoom buttons moved bottom-right (`ZoomControl`).
+- **Header counters** (Open / Disputed / Verified), category chips, and the status legend doubling as a filter, with counts.
+- **Phones:** map first (60% of the screen height), list below; tapping an item scrolls back up to the map before flying.

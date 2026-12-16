@@ -44,3 +44,68 @@ body {
     display: none;
   }
 }
+
+/* ---- Map pins (see lib/mapPins.ts) ---------------------------------------------------- */
+.cp-pin-wrap {
+  background: none;
+  border: none;
+}
+.cp-pin {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  /* A square with one sharp corner, turned 45°, makes a teardrop pointing down */
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--pin);
+  border: 3px solid white;
+  box-shadow: 0 4px 10px rgb(15 23 42 / 0.35);
+  transition: transform 0.15s ease;
+}
+.cp-pin__icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(45deg); /* turn the icon back upright */
+}
+.cp-pin--active {
+  transform: rotate(-45deg) scale(1.25);
+  z-index: 1;
+}
+.cp-pin--pulse::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: inherit;
+  border: 3px solid var(--pin);
+  opacity: 0;
+  animation: cp-pulse 2s ease-out infinite;
+}
+@keyframes cp-pulse {
+  0% { transform: scale(0.8); opacity: 0.7; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+/* People who turn off animations in their system settings don't get the pulse */
+@media (prefers-reduced-motion: reduce) {
+  .cp-pin--pulse::after { animation: none; }
+}
+
+/* Popup: rounded card without Leaflet's default padding */
+.cp-popup .leaflet-popup-content-wrapper {
+  border-radius: 1rem;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: var(--shadow-lift);
+}
+.cp-popup .leaflet-popup-content {
+  margin: 0;
+  width: 260px !important;
+  font-family: var(--font-sans);
+}
+
+/* A calm, muted basemap: only the map tiles are filtered, never the pins or popups */
+.cp-muted-map .leaflet-tile-pane {
+  filter: grayscale(0.6) contrast(0.9) brightness(1.06);
+}
