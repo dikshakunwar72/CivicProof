@@ -1,9 +1,10 @@
 import { Check, X } from 'lucide-react'
+import { useI18n, type MessageKey } from '../i18n'
 import type { Status } from '../types'
 
 type StepState = 'done' | 'current' | 'todo' | 'problem'
 
-const STEPS = ['Reported', 'Reviewed', 'Assigned', 'Work started', 'Fix claimed', 'Citizens verified']
+const STEPS: MessageKey[] = ['progress.reported', 'progress.reviewed', 'progress.assigned', 'progress.workStarted', 'progress.fixClaimed', 'progress.citizensVerified']
 
 // How far along the journey each status is (index into STEPS)
 const POSITION: Record<Status, number> = {
@@ -16,10 +17,11 @@ const POSITION: Record<Status, number> = {
  * A dispute shows as a red "Fix disputed" step; a rejected report stops after review.
  */
 export function CaseProgress({ status }: { status: Status }) {
+  const { t, num } = useI18n()
   const at = POSITION[status]
   const labels = [...STEPS]
-  if (status === 'disputed') labels[4] = 'Fix disputed'
-  if (status === 'rejected') labels.splice(2, 4, 'Rejected')
+  if (status === 'disputed') labels[4] = 'progress.fixDisputed'
+  if (status === 'rejected') labels.splice(2, 4, 'progress.rejected')
 
   const stateOf = (i: number): StepState => {
     if (status === 'verified') return 'done'
@@ -30,7 +32,7 @@ export function CaseProgress({ status }: { status: Status }) {
   }
 
   return (
-    <ol className="flex w-full items-start" aria-label="Case progress">
+    <ol className="flex w-full items-start" aria-label={t('progress.label')}>
       {labels.map((label, i) => {
         const state = stateOf(i)
         const last = i === labels.length - 1
@@ -41,14 +43,14 @@ export function CaseProgress({ status }: { status: Status }) {
             {!last && (
               <span className={`absolute top-3.5 left-1/2 h-0.5 w-full ${state === 'done' ? 'bg-brand-500' : 'bg-slate-200'}`} aria-hidden />
             )}
-            <span className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ring-4 ring-white ${DOT[state]}`}>
+            <span className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ring-4 ring-surface ${DOT[state]}`}>
               {state === 'done' ? <Check className="h-4 w-4" aria-hidden />
                 : state === 'problem' ? <X className="h-4 w-4" aria-hidden />
-                  : i + 1}
+                  : num(i + 1)}
             </span>
             <span className={`mt-2 px-0.5 text-[11px] leading-tight font-semibold sm:text-xs ${TEXT[state]}`}>
-              {label}
-              <span className="sr-only"> ({state === 'todo' ? 'not yet' : state})</span>
+              {t(label)}
+              <span className="sr-only"> ({t(state === 'todo' ? 'progress.notYet' : state === 'current' ? 'progress.current' : state === 'done' ? 'progress.done' : 'progress.problem')})</span>
             </span>
           </li>
         )
@@ -59,14 +61,14 @@ export function CaseProgress({ status }: { status: Status }) {
 
 const DOT: Record<StepState, string> = {
   done: 'bg-brand-500 text-white',
-  current: 'bg-white text-brand-700 ring-brand-200! border-2 border-brand-500',
+  current: 'bg-surface text-accent ring-tint-strong! border-2 border-brand-500',
   todo: 'bg-slate-100 text-slate-400',
   problem: 'bg-red-600 text-white',
 }
 
 const TEXT: Record<StepState, string> = {
   done: 'text-slate-700',
-  current: 'text-brand-700',
+  current: 'text-accent',
   todo: 'text-slate-400',
   problem: 'text-red-700',
 }

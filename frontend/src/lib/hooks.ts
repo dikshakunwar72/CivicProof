@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
+import { useI18n } from '../i18n'
 
 type Result<T> = { key: string; data?: T; error?: string }
 
@@ -44,12 +45,12 @@ export function useDebounced<T>(value: T, delay = 300): T {
   return debounced
 }
 
-const DEFAULT_TITLE = 'CivicProof: Report it. Track it. Verify it.'
-
 /** Sets the browser tab title for the current page, e.g. "Issue map · CivicProof". */
 export function usePageTitle(title?: string) {
+  const { t } = useI18n()
+  const fallback = t('title.default')
   useEffect(() => {
     // Changing something outside React (the document) is exactly what useEffect is for
-    document.title = title ? `${title} · CivicProof` : DEFAULT_TITLE
-  }, [title])
+    document.title = title ? `${title} · CivicProof` : fallback
+  }, [title, fallback])
 }

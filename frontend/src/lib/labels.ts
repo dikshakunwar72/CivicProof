@@ -1,30 +1,27 @@
-import type { Category, Role, Status } from '../types'
+import type { Category, Status } from '../types'
 
-export const ROLE_LABELS: Record<Role, string> = {
-  citizen: 'Citizen',
-  authority: 'Authority',
-  admin: 'Admin',
-}
+// Codes and colours only: the words for each code live in the dictionaries (src/i18n),
+// so they can be shown in English or Nepali.
 
-export const CATEGORIES: { value: Category; label: string }[] = [
-  { value: 'road', label: 'Road / pothole' },
-  { value: 'streetlight', label: 'Streetlight' },
-  { value: 'drainage', label: 'Drainage / sewage' },
-  { value: 'water', label: 'Water supply' },
-  { value: 'waste', label: 'Waste / garbage' },
-  { value: 'public_facility', label: 'Public facility' },
-  { value: 'other', label: 'Other' },
+export const CATEGORIES: { value: Category }[] = [
+  { value: 'road' },
+  { value: 'streetlight' },
+  { value: 'drainage' },
+  { value: 'water' },
+  { value: 'waste' },
+  { value: 'public_facility' },
+  { value: 'other' },
 ]
 
-export const STATUSES: { value: Status; label: string }[] = [
-  { value: 'submitted', label: 'Submitted' },
-  { value: 'under_review', label: 'Under review' },
-  { value: 'assigned', label: 'Assigned' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'awaiting_verification', label: 'Awaiting verification' },
-  { value: 'disputed', label: 'Disputed' },
-  { value: 'verified', label: 'Verified resolved' },
-  { value: 'rejected', label: 'Rejected' },
+export const STATUSES: { value: Status }[] = [
+  { value: 'submitted' },
+  { value: 'under_review' },
+  { value: 'assigned' },
+  { value: 'in_progress' },
+  { value: 'awaiting_verification' },
+  { value: 'disputed' },
+  { value: 'verified' },
+  { value: 'rejected' },
 ]
 
 // Tailwind classes per status. Full class names must appear in the code,
@@ -53,27 +50,9 @@ export const STATUS_COLORS: Record<Status, string> = {
   rejected: '#a1a1aa', // zinc
 }
 
-// Button text for moving an issue TO each status (authority actions)
-export const STATUS_ACTIONS: Partial<Record<Status, { label: string; tone: 'primary' | 'danger' }>> = {
-  under_review: { label: 'Start review', tone: 'primary' },
-  in_progress: { label: 'Mark work in progress', tone: 'primary' },
-  rejected: { label: 'Reject report', tone: 'danger' },
-}
-
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString('en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  })
-}
-
-/** "just now", "5 min ago", "3 hours ago", "2 days ago"; older dates as a normal date. */
-export function timeAgo(iso: string): string {
-  const seconds = (Date.now() - new Date(iso).getTime()) / 1000
-  if (seconds < 60) return 'just now'
-  const units: [number, Intl.RelativeTimeFormatUnit][] = [[60, 'minute'], [3600, 'hour'], [86400, 'day']]
-  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
-  if (seconds < 3600) return rtf.format(-Math.round(seconds / units[0][0]), units[0][1])
-  if (seconds < 86400) return rtf.format(-Math.round(seconds / units[1][0]), units[1][1])
-  if (seconds < 30 * 86400) return rtf.format(-Math.round(seconds / units[2][0]), units[2][1])
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+// Authority action buttons (moving an issue TO a status): their colour. Text: action.* in the dictionaries.
+export const STATUS_ACTIONS: Partial<Record<Status, { tone: 'primary' | 'danger' }>> = {
+  under_review: { tone: 'primary' },
+  in_progress: { tone: 'primary' },
+  rejected: { tone: 'danger' },
 }

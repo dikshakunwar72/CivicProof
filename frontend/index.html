@@ -5,6 +5,20 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CivicProof: Report it. Track it. Verify it.</title>
+    <!-- Runs before the page is drawn, so a dark-mode visitor never sees a white flash.
+         Theme: the saved choice, otherwise the phone/computer's own setting. Language: the saved choice. -->
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement
+          var theme = localStorage.getItem('civicproof.theme')
+          if (!theme) theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          if (theme === 'dark') root.classList.add('dark')
+          root.style.colorScheme = theme
+          if (localStorage.getItem('civicproof.lang') === 'ne') root.lang = 'ne'
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

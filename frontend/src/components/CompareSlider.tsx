@@ -1,5 +1,6 @@
 import { ChevronsLeftRight } from 'lucide-react'
 import { useState } from 'react'
+import { useI18n } from '../i18n'
 
 interface Photo {
   url: string
@@ -13,18 +14,19 @@ interface Photo {
  * works with a keyboard (arrow keys) and screen readers, not only with a mouse or finger.
  */
 export function CompareSlider({ before, after }: { before: Photo; after: Photo }) {
+  const { t } = useI18n()
   const [pos, setPos] = useState(50) // % of the width showing the BEFORE photo
 
   return (
     <figure className="space-y-1.5">
       <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-slate-200 select-none has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand-300">
-        <img src={after.url} alt="After: the authority's completion evidence" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
+        <img src={after.url} alt={t('proof.altAfter')} className="absolute inset-0 h-full w-full object-cover" draggable={false} />
         {/* clip-path hides the right part of the BEFORE photo, uncovering the AFTER photo underneath */}
-        <img src={before.url} alt="Before: the problem as reported" className="absolute inset-0 h-full w-full object-cover"
+        <img src={before.url} alt={t('proof.altBefore')} className="absolute inset-0 h-full w-full object-cover"
           style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }} draggable={false} />
 
-        <span className="absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold tracking-wider text-white uppercase backdrop-blur">Before</span>
-        <span className="absolute top-3 right-3 rounded-full bg-emerald-600/90 px-2.5 py-1 text-[11px] font-bold tracking-wider text-white uppercase backdrop-blur">After</span>
+        <span className="absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold tracking-wider text-white uppercase backdrop-blur">{t('compare.before')}</span>
+        <span className="absolute top-3 right-3 rounded-full bg-emerald-600/90 px-2.5 py-1 text-[11px] font-bold tracking-wider text-white uppercase backdrop-blur">{t('compare.after')}</span>
 
         {/* The divider line and its round handle */}
         <div className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_8px_rgb(0_0_0/0.4)]" style={{ left: `${pos}%` }} aria-hidden>
@@ -34,12 +36,12 @@ export function CompareSlider({ before, after }: { before: Photo; after: Photo }
         </div>
 
         <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(Number(e.target.value))}
-          aria-label="Compare before and after: slide left to see more of the fix, right to see more of the problem"
+          aria-label={t('compare.label')}
           className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
       </div>
       <figcaption className="flex flex-wrap justify-between gap-x-4 text-[11px] leading-tight text-slate-500">
-        <Credit label="Before" photo={before} />
-        <Credit label="After" photo={after} />
+        <Credit label={t('compare.before')} photo={before} />
+        <Credit label={t('compare.after')} photo={after} />
       </figcaption>
     </figure>
   )

@@ -1,10 +1,15 @@
 @import "tailwindcss";
 /* Self-hosted font (bundled with the app: no request to Google, works offline) */
 @import "@fontsource-variable/plus-jakarta-sans";
+/* Devanagari letters for Nepali (Plus Jakarta Sans only has Latin letters; the browser picks per character) */
+@import "@fontsource-variable/noto-sans-devanagari";
+
+/* dark:… classes apply when <html> has the "dark" class (set by index.html and lib/theme.ts) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* Design tokens: usable as e.g. bg-brand-600, text-brand-700, font-sans, shadow-soft */
 @theme {
-  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Noto Sans Devanagari Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
 
   --color-brand-50: #eef8fb;
   --color-brand-100: #d5eef5;
@@ -18,6 +23,15 @@
   --color-brand-900: #0c2f42;
   --color-brand-950: #071d2a;
 
+  /* Semantic colours: they mean a ROLE, so dark mode can swap them in one place (see .dark below)
+     surface = card/input background · tint = soft brand background · link/accent = brand text on cards · ink = headings */
+  --color-surface: #ffffff;
+  --color-tint: #eef8fb;
+  --color-tint-strong: #d5eef5;
+  --color-link: #176a83;
+  --color-accent: #13566b;
+  --color-ink: #071d2a;
+
   --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -4px rgb(15 23 42 / 0.08);
   --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 16px 32px -8px rgb(15 23 42 / 0.16);
 }
@@ -25,8 +39,8 @@
 /* One reusable "card" style used across the whole app */
 @utility card {
   border-radius: var(--radius-2xl);
-  border: 1px solid rgb(226 232 240 / 0.9);
-  background-color: white;
+  border: 1px solid var(--color-slate-200);
+  background-color: var(--color-surface);
   box-shadow: var(--shadow-soft);
 }
 
@@ -120,4 +134,108 @@ body {
 /* A calm, muted basemap: only the map tiles are filtered, never the pins or popups */
 .cp-muted-map .leaflet-tile-pane {
   filter: grayscale(0.6) contrast(0.9) brightness(1.06);
+}
+
+/* ---- Dark mode ------------------------------------------------------------------------------
+   Instead of writing a second colour on every element, dark mode REDEFINES the colour variables
+   that Tailwind's classes use. Example: bg-slate-50 means "var(--color-slate-50)", so changing that
+   variable here repaints every bg-slate-50 on the site (hover states included).
+   - greys (slate, zinc) are flipped: 50 becomes the darkest, 900 the lightest
+   - light status tints (red-50, emerald-100…) become dark tints; their text shades become light
+   - the brand's dark bands (headers, footer) keep their colours: they are already dark
+*/
+.dark {
+  --color-surface: #111d26;
+  --color-tint: #12303b;
+  --color-tint-strong: #17414f;
+  --color-link: #77c1d6;
+  --color-accent: #acdbe8;
+  --color-ink: #eef3f6;
+
+  --color-slate-50: #0a131a;
+  --color-slate-100: #172530;
+  --color-slate-200: #22333f;
+  --color-slate-300: #33495a;
+  --color-slate-400: #6a808f;
+  --color-slate-500: #8fa1ae;
+  --color-slate-600: #a9b7c2;
+  --color-slate-700: #c4cfd7;
+  --color-slate-800: #d9e1e7;
+  --color-slate-900: #e9eef2;
+  --color-slate-950: #f5f8fa;
+  --color-zinc-100: #1c2227;
+  --color-zinc-300: #3a434a;
+  --color-zinc-500: #9aa3aa;
+
+  --color-red-50: color-mix(in oklab, #ef4444 12%, #111d26);
+  --color-red-100: color-mix(in oklab, #ef4444 22%, #111d26);
+  --color-red-200: color-mix(in oklab, #ef4444 34%, #111d26);
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-red-900: #fee2e2;
+  --color-emerald-50: color-mix(in oklab, #10b981 12%, #111d26);
+  --color-emerald-100: color-mix(in oklab, #10b981 22%, #111d26);
+  --color-emerald-200: color-mix(in oklab, #10b981 34%, #111d26);
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+  --color-violet-50: color-mix(in oklab, #8b5cf6 12%, #111d26);
+  --color-violet-100: color-mix(in oklab, #8b5cf6 22%, #111d26);
+  --color-violet-200: color-mix(in oklab, #8b5cf6 34%, #111d26);
+  --color-violet-700: #c4b5fd;
+  --color-violet-800: #ddd6fe;
+  --color-violet-900: #ede9fe;
+  --color-amber-50: color-mix(in oklab, #f59e0b 12%, #111d26);
+  --color-amber-100: color-mix(in oklab, #f59e0b 22%, #111d26);
+  --color-amber-200: color-mix(in oklab, #f59e0b 34%, #111d26);
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+  --color-sky-50: color-mix(in oklab, #0ea5e9 12%, #111d26);
+  --color-sky-100: color-mix(in oklab, #0ea5e9 22%, #111d26);
+  --color-sky-200: color-mix(in oklab, #0ea5e9 34%, #111d26);
+  --color-sky-700: #7dd3fc;
+  --color-indigo-50: color-mix(in oklab, #6366f1 12%, #111d26);
+  --color-indigo-200: color-mix(in oklab, #6366f1 34%, #111d26);
+  --color-indigo-700: #a5b4fc;
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px -4px rgb(0 0 0 / 0.4);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 16px 32px -8px rgb(0 0 0 / 0.55);
+}
+.dark body {
+  background-image: radial-gradient(60rem 30rem at 50% -10rem, rgb(60 159 187 / 0.12), transparent);
+}
+
+/* Maps in dark mode: invert the light map tiles, then turn the hues back (so water stays blue-ish) */
+.dark .leaflet-container {
+  background: #0d171f;
+}
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
+}
+.dark .cp-muted-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) grayscale(0.5) brightness(0.85) contrast(0.85);
+}
+.dark .leaflet-bar a {
+  background: var(--color-surface);
+  color: var(--color-slate-800);
+  border-color: var(--color-slate-200);
+}
+.dark .leaflet-control-attribution {
+  background: rgb(17 29 38 / 0.85);
+  color: var(--color-slate-500);
+}
+.dark .leaflet-control-attribution a {
+  color: var(--color-link);
+}
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: var(--color-surface);
+  color: var(--color-slate-800);
+}
+
+/* Devanagari letters join into one shape per word: wide letter-spacing (used for small
+   English eyebrows) pulls them apart, so Nepali text keeps normal spacing */
+:lang(ne) [class*='tracking-'] {
+  letter-spacing: normal;
 }

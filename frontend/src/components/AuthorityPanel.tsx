@@ -2,6 +2,7 @@ import { Building2, Camera, Loader2, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { assignIssue, changeStatus, listDepartments, listStaff, submitEvidence } from '../api/authority'
 import { errorMessage } from '../api/client'
+import { useI18n, type MessageKey } from '../i18n'
 import { useApi } from '../lib/hooks'
 import { STATUS_ACTIONS } from '../lib/labels'
 import type { IssueDetail, Status } from '../types'
@@ -18,6 +19,7 @@ interface Props {
  * by the BACKEND (available_status_changes / can_assign), so the rules live in one place.
  */
 export function AuthorityPanel({ issue, onUpdated }: Props) {
+  const { t } = useI18n()
   const actions = issue.available_status_changes
   if (!issue.can_assign && actions.length === 0 && !issue.can_submit_evidence) {
     const waiting = issue.status === 'awaiting_verification'
@@ -25,17 +27,17 @@ export function AuthorityPanel({ issue, onUpdated }: Props) {
       <section className="card p-6 text-sm text-slate-600">
         <PanelTitle />
         {waiting
-          ? 'Evidence submitted. Waiting for citizens to confirm or dispute the fix. Officials cannot verify their own work.'
-          : 'No authority action is needed right now.'}
+          ? t('ap.waiting')
+          : t('ap.nothing')}
       </section>
     )
   }
 
   return (
-    <section className="rounded-lg border border-brand-100 bg-brand-50/40 p-6">
+    <section className="rounded-lg border border-tint-strong bg-tint/40 p-6">
       <PanelTitle />
       {/* divide-y draws a line BETWEEN the forms that are shown */}
-      <div className="divide-y divide-brand-100 [&>*]:py-5 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+      <div className="divide-y divide-tint-strong [&>*]:py-5 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
         {issue.can_submit_evidence && <EvidenceForm issue={issue} onUpdated={onUpdated} />}
         {actions.length > 0 && <StatusActions issue={issue} actions={actions} onUpdated={onUpdated} />}
         {issue.can_assign && <AssignForm issue={issue} onUpdated={onUpdated} />}
@@ -45,15 +47,17 @@ export function AuthorityPanel({ issue, onUpdated }: Props) {
 }
 
 function PanelTitle() {
+  const { t } = useI18n()
   return (
-    <h2 className="mb-3 flex items-center gap-2 font-semibold text-brand-900">
-      <ShieldCheck className="h-5 w-5 text-brand-600" aria-hidden /> Authority actions
+    <h2 className="mb-3 flex items-center gap-2 font-semibold text-ink">
+      <ShieldCheck className="h-5 w-5 text-link" aria-hidden /> {t('ap.title')}
     </h2>
   )
 }
 
 /** The "after" photo and what was done. Citizens then confirm or dispute it. */
 function EvidenceForm({ issue, onUpdated }: Props) {
+  const { t } = useI18n()
   const [photos, setPhotos] = useState<Photo[]>([])
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -62,7 +66,7 @@ function EvidenceForm({ issue, onUpdated }: Props) {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (photos.length === 0) {
-      setError('Add an "after" photo: citizens will compare it with the original report.')
+      setError(t('ap.evNeedPhoto'))
       return
     }
     setSaving(true)
@@ -80,18 +84,18 @@ function EvidenceForm({ issue, onUpdated }: Props) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
-        <Camera className="h-4 w-4 text-slate-400" aria-hidden /> Work finished? Submit completion evidence
+        <Camera className="h-4 w-4 text-slate-400" aria-hidden /> {t('ap.evTitle')}
       </p>
-      <PhotoPicker photos={photos} onChange={setPhotos} max={1} hint="One clear photo of the repaired site, taken from the same spot as the report if possible." />
+      <PhotoPicker photos={photos} onChange={setPhotos} max={1} hint={t('ap.evHint')} />
       <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} required minLength={10}
-        className={inputClass} aria-label="What was done"
-        placeholder="What was done? e.g. Pothole filled with hot-mix asphalt and compacted" />
+        className={inputClass} aria-label={t('ap.evNoteLabel')}
+        placeholder={t('ap.evNotePh')} />
       <FormError message={error} />
       <button type="submit" disabled={saving} className={primaryButton}>
         {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-        Submit evidence for citizen verification
+        {t('ap.evSubmit')}
       </button>
-      <p className="text-xs text-slate-500">The case will NOT be closed until citizens confirm the fix.</p>
+      <p className="text-xs text-slate-500">{t('ap.evNotClosed')}</p>
     </form>
   )
 }
@@ -102,6 +106,9 @@ function StatusActions({ issue, actions, onUpdated }: Props & { actions: Status[
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const needsNote = selected === 'rejected'
+  const { t, status: statusLabel } = useI18n()
+  // Button text for moving TO a status, e.g. "Start review"
+  const actionLabel = (s: Status) => (STATUS_ACTIONS[s] ? t(`action.${s}` as MessageKey) : statusLabel(s))
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -121,18 +128,18 @@ function StatusActions({ issue, actions, onUpdated }: Props & { actions: Status[
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <p className="text-sm font-medium text-slate-700">Update status</p>
+      <p className="text-sm font-medium text-slate-700">{t('ap.stTitle')}</p>
       <div className="flex flex-wrap gap-2">
         {actions.map((status) => {
-          const action = STATUS_ACTIONS[status] ?? { label: status, tone: 'primary' as const }
+          const action = STATUS_ACTIONS[status] ?? { tone: 'primary' as const }
           const active = selected === status
           const tone = action.tone === 'danger'
-            ? (active ? 'bg-red-600 text-white ring-red-600' : 'bg-white text-red-700 ring-red-300 hover:bg-red-50')
-            : (active ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-brand-700 ring-brand-500 hover:bg-brand-50')
+            ? (active ? 'bg-red-600 text-white ring-red-600' : 'bg-surface text-red-700 ring-red-300 hover:bg-red-50')
+            : (active ? 'bg-brand-600 text-white ring-brand-600' : 'bg-surface text-accent ring-brand-500 hover:bg-tint')
           return (
             <button key={status} type="button" onClick={() => setSelected(active ? null : status)}
               className={`rounded-md px-3 py-1.5 text-sm font-medium ring-1 ${tone}`} aria-pressed={active}>
-              {action.label}
+              {actionLabel(status)}
             </button>
           )
         })}
@@ -141,15 +148,15 @@ function StatusActions({ issue, actions, onUpdated }: Props & { actions: Status[
       {selected && (
         <div className="space-y-2">
           <label htmlFor="status-note" className="block text-xs text-slate-600">
-            Public note {needsNote ? <span className="text-red-600">(required: explain why)</span> : '(optional)'}
+            {t('ap.stNote')} {needsNote ? <span className="text-red-600">{t('ap.stRequiredWhy')}</span> : t('ap.stOptional')}
           </label>
           <textarea id="status-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)}
             required={needsNote} className={inputClass}
-            placeholder={needsNote ? 'e.g. Duplicate of CP-00003' : 'e.g. Repair crew scheduled for Monday'} />
+            placeholder={needsNote ? t('ap.stPhReject') : t('ap.stPhNote')} />
           <FormError message={error} />
           <button type="submit" disabled={saving} className={primaryButton}>
             {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-            Confirm: {STATUS_ACTIONS[selected]?.label ?? selected}
+            {t('ap.stConfirm', { action: actionLabel(selected) })}
           </button>
         </div>
       )}
@@ -158,6 +165,7 @@ function StatusActions({ issue, actions, onUpdated }: Props & { actions: Status[
 }
 
 function AssignForm({ issue, onUpdated }: Props) {
+  const { t } = useI18n()
   const departments = useApi('departments', listDepartments)
   const staff = useApi('staff', listStaff)
   const [department, setDepartment] = useState(issue.department_id?.toString() ?? '')
@@ -186,28 +194,30 @@ function AssignForm({ issue, onUpdated }: Props) {
     <form onSubmit={submit} className="space-y-3">
       <p className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
         <Building2 className="h-4 w-4 text-slate-400" aria-hidden />
-        {issue.department ? 'Reassign' : 'Assign responsibility'}
+        {issue.department ? t('ap.asReassignTitle') : t('ap.asAssignTitle')}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <select required value={department} onChange={(e) => setDepartment(e.target.value)}
-          className={inputClass} aria-label="Department" disabled={departments.loading}>
-          <option value="" disabled>{departments.loading ? 'Loading…' : 'Choose department…'}</option>
+          className={inputClass} aria-label={t('ap.asDepartment')} disabled={departments.loading}>
+          <option value="" disabled>{departments.loading ? t('state.loading') : t('ap.asChooseDept')}</option>
           {departments.data?.map((d) => <option key={d.id} value={d.id}>{d.municipality} · {d.name}</option>)}
         </select>
         <select value={person} onChange={(e) => setPerson(e.target.value)}
-          className={inputClass} aria-label="Staff member" disabled={staff.loading}>
-          <option value="">No specific person</option>
+          className={inputClass} aria-label={t('ap.asStaff')} disabled={staff.loading}>
+          <option value="">{t('ap.asNoPerson')}</option>
           {staff.data?.map((u) => (
             <option key={u.id} value={u.id}>{[u.first_name, u.last_name].join(' ').trim() || u.username}</option>
           ))}
         </select>
       </div>
       <input value={note} onChange={(e) => setNote(e.target.value)} className={inputClass}
-        placeholder="Optional public note, e.g. Crew will inspect this week" aria-label="Assignment note" />
+        placeholder={t('ap.asNotePh')} aria-label={t('ap.asNoteLabel')} />
       <FormError message={error ?? departments.error ?? staff.error ?? null} />
       <button type="submit" disabled={saving || !department} className={primaryButton}>
         {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-        {issue.department ? 'Reassign' : 'Assign'}{willChangeStatus ? ' and mark as Assigned' : ''}
+        {willChangeStatus
+          ? t(issue.department ? 'ap.asReassignAndMark' : 'ap.asAssignAndMark')
+          : t(issue.department ? 'ap.asReassign' : 'ap.asAssign')}
       </button>
     </form>
   )

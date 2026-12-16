@@ -2,6 +2,7 @@ import type { Map as LeafletMap } from 'leaflet'
 import 'leaflet/dist/leaflet.css' // map tiles and controls need Leaflet's own CSS
 import { Crosshair, Loader2 } from 'lucide-react'
 import { useState } from 'react'
+import { useI18n } from '../i18n'
 import { CircleMarker, MapContainer, TileLayer, useMapEvents } from 'react-leaflet'
 import { BHARATPUR, NEPAL_BOUNDS, OSM_ATTRIBUTION, OSM_TILES, type LatLng } from '../lib/map'
 
@@ -19,13 +20,14 @@ interface Props {
 }
 
 export function LocationPicker({ value, onChange }: Props) {
+  const { t } = useI18n()
   const [map, setMap] = useState<LeafletMap | null>(null)
   const [locating, setLocating] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
 
   function useMyLocation() {
     if (!navigator.geolocation) {
-      setGpsError('Your browser does not support location.')
+      setGpsError(t('loc.unsupported'))
       return
     }
     setLocating(true)
@@ -39,8 +41,8 @@ export function LocationPicker({ value, onChange }: Props) {
       },
       (err) => {
         setGpsError(err.code === err.PERMISSION_DENIED
-          ? 'Location permission was denied. Tap the map instead.'
-          : 'Could not get your location. Tap the map instead.')
+          ? t('loc.denied')
+          : t('loc.failed'))
         setLocating(false)
       },
       { enableHighAccuracy: true, timeout: 10000 },
@@ -71,12 +73,12 @@ export function LocationPicker({ value, onChange }: Props) {
         <span className="text-slate-500">
           {value
             ? <>📍 <span className="font-mono">{value.lat.toFixed(6)}, {value.lng.toFixed(6)}</span></>
-            : 'Tap the map where the problem is, or use your location.'}
+            : t('loc.tap')}
         </span>
         <button type="button" onClick={useMyLocation} disabled={locating}
-          className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 font-medium text-brand-700 ring-1 ring-brand-500 hover:bg-brand-50 disabled:opacity-60">
+          className="inline-flex items-center gap-1.5 rounded-md bg-surface px-3 py-1.5 font-medium text-accent ring-1 ring-brand-500 hover:bg-tint disabled:opacity-60">
           {locating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Crosshair className="h-3.5 w-3.5" aria-hidden />}
-          Use my location
+          {t('loc.useMine')}
         </button>
       </div>
       {gpsError && <p className="text-xs text-red-700">{gpsError}</p>}

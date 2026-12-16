@@ -1,4 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios'
+import { translate } from '../i18n'
 
 const baseURL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api'
 
@@ -79,7 +80,7 @@ api.interceptors.response.use(
 /** Turn an Axios error into a message a person can read. */
 export function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
-    if (!error.response) return 'Cannot reach the server. Is the backend running?'
+    if (!error.response) return translate('error.network')
     const data = error.response.data
     if (typeof data === 'object' && data) {
       if ('detail' in data) return String(data.detail)
@@ -89,5 +90,5 @@ export function errorMessage(error: unknown): string {
         .join('\n')
     }
   }
-  return 'Something went wrong. Please try again.'
+  return translate('error.generic')
 }

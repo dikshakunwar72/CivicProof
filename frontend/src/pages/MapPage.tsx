@@ -10,7 +10,8 @@ import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
 import { useApi, usePageTitle } from '../lib/hooks'
 import { CATEGORY_ICONS } from '../lib/icons'
-import { CATEGORIES, STATUSES, STATUS_COLORS, timeAgo } from '../lib/labels'
+import { useI18n } from '../i18n'
+import { CATEGORIES, STATUSES, STATUS_COLORS } from '../lib/labels'
 import { NEPAL_BOUNDS, NEPAL_CENTER, OSM_ATTRIBUTION, OSM_TILES } from '../lib/map'
 import { issuePin } from '../lib/mapPins'
 import type { Category, IssueSummary, Status } from '../types'
@@ -23,7 +24,8 @@ const position = (i: IssueSummary): [number, number] => [Number(i.latitude), Num
  * Click a list item → the map flies there and opens the case card. Hover → its pin grows.
  */
 export function MapPage() {
-  usePageTitle('Issue map')
+  const { t, status: statusLabel, category: categoryLabel, num, ago } = useI18n()
+  usePageTitle(t('map.title'))
   const { data: issues, error, reload } = useApi('map-issues', () => listIssues())
   const [hidden, setHidden] = useState<Status[]>([])
   const [category, setCategory] = useState<Category | ''>('')
@@ -72,29 +74,29 @@ export function MapPage() {
     setHidden((h) => (h.includes(status) ? h.filter((s) => s !== status) : [...h, status]))
 
   if (error) return <ErrorBox message={error} onRetry={reload} />
-  if (!issues) return <Loading text="Loading map…" />
+  if (!issues) return <Loading text={t('map.loading')} />
 
   const open = OPEN.reduce((sum, s) => sum + (counts[s] ?? 0), 0)
 
   return (
     <div className="rise space-y-5">
       {/* Header with live counters */}
-      <PageHeader eyebrow="Live across Nepal" icon={Radar} title="Issue map"
-        subtitle="Every reported problem, where it is, and whether its fix has been verified."
+      <PageHeader eyebrow={t('map.eyebrow')} icon={Radar} title={t('map.title')}
+        subtitle={t('map.subtitle')}
         aside={
           <dl className="flex gap-2">
-            <Counter label="Open" value={open} color="#77c1d6" />
-            <Counter label="Disputed" value={counts.disputed ?? 0} color={STATUS_COLORS.disputed} />
-            <Counter label="Verified" value={counts.verified ?? 0} color={STATUS_COLORS.verified} />
+            <Counter label={t('map.open')} value={open} color="#77c1d6" />
+            <Counter label={t('map.disputed')} value={counts.disputed ?? 0} color={STATUS_COLORS.disputed} />
+            <Counter label={t('map.verified')} value={counts.verified ?? 0} color={STATUS_COLORS.verified} />
           </dl>
         } />
 
       {/* Category chips */}
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Category">
-        <Chip active={!category} onClick={() => setCategory('')} icon={LayoutGrid} label="All" />
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t('feed.categoryLabel')}>
+        <Chip active={!category} onClick={() => setCategory('')} icon={LayoutGrid} label={t('feed.all')} />
         {CATEGORIES.map((c) => (
           <Chip key={c.value} active={category === c.value} onClick={() => setCategory(c.value)}
-            icon={CATEGORY_ICONS[c.value]} label={c.label} />
+            icon={CATEGORY_ICONS[c.value]} label={categoryLabel(c.value)} />
         ))}
       </div>
 
@@ -119,12 +121,12 @@ export function MapPage() {
 
           {/* Floating controls on top of the map (z-index above Leaflet's panes) */}
           <div className="pointer-events-none absolute inset-x-3 top-3 z-[1000] flex items-start justify-between gap-2">
-            <span className="pointer-events-auto rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-md backdrop-blur">
-              {visible.length} of {issues.length} issues
+            <span className="pointer-events-auto rounded-full bg-surface/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-md backdrop-blur">
+              {t('map.count', { shown: visible.length, total: issues.length })}
             </span>
             <button type="button" onClick={() => fitAll(visible.length ? visible : issues)}
-              className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-md backdrop-blur hover:bg-white">
-              <Maximize2 className="h-3.5 w-3.5" aria-hidden /> Show all
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-surface/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-md backdrop-blur hover:bg-surface">
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden /> {t('map.showAll')}
             </button>
           </div>
         </div>
@@ -133,44 +135,44 @@ export function MapPage() {
         <aside className="card flex min-h-0 flex-col overflow-hidden lg:order-1">
           <div className="space-y-3 border-b border-slate-100 p-4">
             <label className="relative block">
-              <span className="sr-only">Search the map</span>
+              <span className="sr-only">{t('map.searchLabel')}</span>
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
-              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search title, place, case…"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-sm focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-100 focus:outline-none" />
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('map.searchPh')}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-sm focus:border-brand-500 focus:bg-surface focus:ring-4 focus:ring-tint-strong focus:outline-none" />
             </label>
             {/* Legend = filter: tap a status to hide/show its pins */}
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show or hide statuses">
-              {STATUSES.filter(({ value }) => counts[value]).map(({ value, label }) => {
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('map.statusGroup')}>
+              {STATUSES.filter(({ value }) => counts[value]).map(({ value }) => {
                 const off = hidden.includes(value)
                 return (
                   <button key={value} type="button" onClick={() => toggle(value)} aria-pressed={!off}
                     className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition ${
-                      off ? 'bg-slate-50 text-slate-400 line-through ring-slate-200' : 'bg-white text-slate-700 ring-slate-200 hover:ring-slate-300'}`}>
+                      off ? 'bg-slate-50 text-slate-400 line-through ring-slate-200' : 'bg-surface text-slate-700 ring-slate-200 hover:ring-slate-300'}`}>
                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: off ? '#cbd5e1' : STATUS_COLORS[value] }} aria-hidden />
-                    {label} <span className="text-slate-400">{counts[value]}</span>
+                    {statusLabel(value)} <span className="text-slate-400">{num(counts[value])}</span>
                   </button>
                 )
               })}
             </div>
           </div>
 
-          <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto" aria-label="Issues on the map">
-            {visible.length === 0 && <li className="p-6 text-center text-sm text-slate-500">No issues match these filters.</li>}
+          <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto" aria-label={t('map.listLabel')}>
+            {visible.length === 0 && <li className="p-6 text-center text-sm text-slate-500">{t('map.none')}</li>}
             {visible.map((issue) => (
               <li key={issue.id}>
                 <button type="button" onClick={() => focus(issue)}
                   onMouseEnter={() => setHovered(issue.id)} onMouseLeave={() => setHovered(null)}
                   onFocus={() => setHovered(issue.id)} onBlur={() => setHovered(null)}
-                  className="flex w-full gap-3 p-3 text-left transition hover:bg-brand-50/60 focus:bg-brand-50/60 focus:outline-none">
+                  className="flex w-full gap-3 p-3 text-left transition hover:bg-tint/60 focus:bg-tint/60 focus:outline-none">
                   <Thumb issue={issue} />
                   <span className="min-w-0 flex-1 space-y-1">
                     <span className="block truncate text-sm font-bold text-slate-900">{issue.title}</span>
                     <span className="flex items-center gap-1 truncate text-xs text-slate-500">
-                      <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {issue.area || 'Location pinned'}
+                      <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {issue.area || t('card.locationPinned')}
                     </span>
                     <span className="flex items-center justify-between gap-2">
-                      <StatusBadge status={issue.status} label={issue.status_label} />
-                      <span className="shrink-0 text-[11px] whitespace-nowrap text-slate-400">{timeAgo(issue.created_at)}</span>
+                      <StatusBadge status={issue.status} />
+                      <span className="shrink-0 text-[11px] whitespace-nowrap text-slate-400">{ago(issue.created_at)}</span>
                     </span>
                   </span>
                 </button>
@@ -184,12 +186,13 @@ export function MapPage() {
 }
 
 function Counter({ label, value, color }: { label: string; value: number; color: string }) {
+  const { num } = useI18n()
   return (
     <div className="min-w-20 rounded-2xl bg-white/10 px-4 py-2 ring-1 ring-white/15 backdrop-blur">
       <dt className="flex items-center gap-1.5 text-xs font-semibold text-brand-100/80">
         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} aria-hidden /> {label}
       </dt>
-      <dd className="text-2xl font-extrabold text-white">{value}</dd>
+      <dd className="text-2xl font-extrabold text-white">{num(value)}</dd>
     </div>
   )
 }
@@ -198,7 +201,7 @@ function Chip({ active, onClick, icon: Icon, label }: { active: boolean; onClick
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
       className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition ${
-        active ? 'bg-brand-900 text-white shadow-md shadow-brand-900/20' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900 hover:ring-slate-300'}`}>
+        active ? 'bg-brand-900 text-white shadow-md shadow-brand-900/20' : 'bg-surface text-slate-600 ring-1 ring-slate-200 hover:text-slate-900 hover:ring-slate-300'}`}>
       <Icon className="h-4 w-4" aria-hidden /> {label}
     </button>
   )
@@ -218,26 +221,27 @@ function Thumb({ issue }: { issue: IssueSummary }) {
 /** The card shown when a pin is clicked. Leaflet's own CSS styles <p> and <a>, so "!" makes our classes win. */
 function PopupCard({ issue }: { issue: IssueSummary }) {
   const Icon = CATEGORY_ICONS[issue.category]
+  const { t, category } = useI18n()
   return (
     <div className="[&_p]:m-0!">
       {issue.thumbnail ? (
         <img src={issue.thumbnail} alt="" className="h-32 w-full object-cover" />
       ) : (
         <div className="flex h-20 items-center justify-center gap-2 bg-slate-100 text-xs text-slate-400">
-          <ImageOff className="h-5 w-5" aria-hidden /> No photo
+          <ImageOff className="h-5 w-5" aria-hidden /> {t('map.noPhoto')}
         </div>
       )}
       <div className="flex flex-col items-start gap-2 p-4">
         <div className="flex w-full items-center justify-between gap-2">
-          <StatusBadge status={issue.status} label={issue.status_label} />
+          <StatusBadge status={issue.status} />
           <span className="font-mono text-[11px] text-slate-400">{issue.case_id}</span>
         </div>
-        <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-600"><Icon className="h-3.5 w-3.5" aria-hidden /> {issue.category_label}</p>
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-link"><Icon className="h-3.5 w-3.5" aria-hidden /> {category(issue.category)}</p>
         <p className="text-sm leading-snug font-bold text-slate-900">{issue.title}</p>
         <p className="text-xs text-slate-500">{issue.area}</p>
         <Link to={`/issues/${issue.case_id}`}
           className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white! hover:bg-brand-700">
-          Open case <ArrowRight className="h-4 w-4" aria-hidden />
+          {t('map.openCase')} <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
       </div>
     </div>
