@@ -200,4 +200,4 @@ CivicProof/
 
 ---
 
-Built for Nepal during a 7-day hackathon.
+Built for Nepal.
