@@ -1,10 +1,11 @@
 import { latLngBounds, type Map as LeafletMap, type Marker as LeafletMarker } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { ArrowRight, ImageOff, LayoutGrid, Maximize2, MapPin, Search, type LucideIcon } from 'lucide-react'
+import { ArrowRight, ImageOff, LayoutGrid, Maximize2, MapPin, Radar, Search, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, Marker, Popup, TileLayer, ZoomControl } from 'react-leaflet'
 import { Link } from 'react-router'
 import { listIssues } from '../api/issues'
+import { PageHeader } from '../components/PageHeader'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
 import { useApi, usePageTitle } from '../lib/hooks'
@@ -76,20 +77,17 @@ export function MapPage() {
   const open = OPEN.reduce((sum, s) => sum + (counts[s] ?? 0), 0)
 
   return (
-    <div className="space-y-5">
+    <div className="rise space-y-5">
       {/* Header with live counters */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold tracking-widest text-brand-600 uppercase">Live across Nepal</p>
-          <h1 className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">Issue map</h1>
-          <p className="text-sm text-slate-600">Every reported problem, where it is, and whether its fix has been verified.</p>
-        </div>
-        <dl className="flex gap-2">
-          <Counter label="Open" value={open} color="#176a83" />
-          <Counter label="Disputed" value={counts.disputed ?? 0} color={STATUS_COLORS.disputed} />
-          <Counter label="Verified" value={counts.verified ?? 0} color={STATUS_COLORS.verified} />
-        </dl>
-      </div>
+      <PageHeader eyebrow="Live across Nepal" icon={Radar} title="Issue map"
+        subtitle="Every reported problem, where it is, and whether its fix has been verified."
+        aside={
+          <dl className="flex gap-2">
+            <Counter label="Open" value={open} color="#77c1d6" />
+            <Counter label="Disputed" value={counts.disputed ?? 0} color={STATUS_COLORS.disputed} />
+            <Counter label="Verified" value={counts.verified ?? 0} color={STATUS_COLORS.verified} />
+          </dl>
+        } />
 
       {/* Category chips */}
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Category">
@@ -187,11 +185,11 @@ export function MapPage() {
 
 function Counter({ label, value, color }: { label: string; value: number; color: string }) {
   return (
-    <div className="card min-w-20 px-4 py-2">
-      <dt className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+    <div className="min-w-20 rounded-2xl bg-white/10 px-4 py-2 ring-1 ring-white/15 backdrop-blur">
+      <dt className="flex items-center gap-1.5 text-xs font-semibold text-brand-100/80">
         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} aria-hidden /> {label}
       </dt>
-      <dd className="text-2xl font-extrabold text-slate-900">{value}</dd>
+      <dd className="text-2xl font-extrabold text-white">{value}</dd>
     </div>
   )
 }

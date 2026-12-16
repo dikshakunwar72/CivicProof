@@ -1,4 +1,4 @@
-import { ArrowLeft, Building2, CheckCircle2, ExternalLink, MapPin, User } from 'lucide-react'
+import { ArrowLeft, Building2, CheckCircle2, ExternalLink, FileText, History, MapPin, User } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { getIssue } from '../api/issues'
@@ -6,12 +6,13 @@ import { useAuth } from '../auth/AuthContext'
 import { AuthorityPanel } from '../components/AuthorityPanel'
 import { CaseProgress } from '../components/CaseProgress'
 import { CreditedPhoto } from '../components/CreditedPhoto'
+import { Contours, Ridge } from '../components/Decor'
 import { ProofSection } from '../components/ProofSection'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
 import { useApi, usePageTitle } from '../lib/hooks'
 import { CATEGORY_ICONS } from '../lib/icons'
-import { formatDate, timeAgo } from '../lib/labels'
+import { STATUS_COLORS, formatDate, timeAgo } from '../lib/labels'
 
 // The map library is large: load it only when a case page is opened, in its own file
 const IssueLocationMap = lazy(() =>
@@ -30,43 +31,58 @@ export function IssueDetailPage() {
   if (error) return <ErrorBox message={error} onRetry={reload} />
   if (!issue) return <Loading text="Loading case…" />
   const CategoryIcon = CATEGORY_ICONS[issue.category]
+  const cover = issue.images[0]?.image_url
 
   return (
-    <div className="space-y-6">
-      <Link to="/" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> All issues
-      </Link>
-
+    <div className="rise space-y-6">
       {notice && (
         <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden /> {notice}
         </p>
       )}
 
-      {/* Case header: what, where, who, and how far along it is */}
-      <header className="card space-y-6 p-6 sm:p-8">
-        <div className="space-y-3">
+      {/* Case header: a dark band with the report photo faded in on the right */}
+      <header className="relative isolate overflow-hidden rounded-3xl bg-brand-950 px-6 pt-6 pb-24 text-white shadow-lift sm:px-10 sm:pt-8 sm:pb-28">
+        {cover && (
+          <>
+            <img src={cover} alt="" className="absolute inset-y-0 right-0 -z-10 h-full w-full object-cover opacity-50 sm:w-3/5" />
+            {/* Fade the photo into the band, so the text on the left stays readable */}
+            <span className="absolute inset-0 -z-10 bg-linear-to-r from-brand-950 from-35% via-brand-950/85 to-brand-950/30" aria-hidden />
+            <span className="absolute inset-0 -z-10 bg-linear-to-t from-brand-950 via-transparent to-transparent" aria-hidden />
+          </>
+        )}
+        {!cover && <Contours />}
+
+        <div className="relative max-w-3xl space-y-4">
+          <Link to="/" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-100/80 hover:text-white">
+            <ArrowLeft className="h-4 w-4" aria-hidden /> All issues
+          </Link>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">{issue.case_id}</span>
-            <StatusBadge status={issue.status} label={issue.status_label} />
-            <span className="flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
+            <span className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-xs font-semibold text-white ring-1 ring-white/15">{issue.case_id}</span>
+            <StatusBadge status={issue.status} label={issue.status_label} onImage />
+            <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white ring-1 ring-white/15">
               <CategoryIcon className="h-3.5 w-3.5" aria-hidden /> {issue.category_label}
             </span>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">{issue.title}</h1>
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
-            <span className="flex items-center gap-1"><MapPin className="h-4 w-4" aria-hidden /> {issue.area || 'Location pinned'}</span>
-            <span className="flex items-center gap-1"><User className="h-4 w-4" aria-hidden /> Reported by {issue.reporter}, {timeAgo(issue.created_at)}</span>
+          <h1 className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">{issue.title}</h1>
+          <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-brand-100/85">
+            <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" aria-hidden /> {issue.area || 'Location pinned'}</span>
+            <span className="flex items-center gap-1.5"><User className="h-4 w-4" aria-hidden /> Reported by {issue.reporter}, {timeAgo(issue.created_at)}</span>
           </p>
         </div>
-        <CaseProgress status={issue.status} />
+        <Ridge className="absolute inset-x-0 bottom-0 h-14 w-full sm:h-16" />
       </header>
+
+      {/* How far along the case is: overlaps the bottom of the band */}
+      <div className="relative -mt-20 mx-3 card px-4 py-5 sm:-mt-24 sm:mx-6 sm:px-8">
+        <CaseProgress status={issue.status} />
+      </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-3">
         {/* Left: the report */}
         <div className="space-y-6 lg:col-span-2">
         <section className="space-y-4 card p-6">
-          <h2 className="text-lg font-bold text-slate-900">What was reported</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900"><FileText className="h-5 w-5 text-brand-600" aria-hidden /> What was reported</h2>
           <p className="whitespace-pre-line text-slate-700">{issue.description}</p>
 
           {issue.images.length > 0 && (
@@ -125,19 +141,26 @@ export function IssueDetailPage() {
 
         {/* Right: the public timeline */}
         <section className="card p-6">
-          <h2 className="mb-1 text-lg font-bold text-slate-900">Case timeline</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <History className="h-5 w-5 text-brand-600" aria-hidden /> Case timeline
+          </h2>
           <p className="mb-5 text-xs text-slate-500">Every step, time-stamped. Nothing here can be edited or deleted.</p>
-          <ol className="relative space-y-5 border-l border-slate-200 pl-5">
-            {issue.timeline.map((event) => (
-              <li key={event.id} className="relative">
-                <span className="absolute top-1.5 -left-6.25 h-2.5 w-2.5 rounded-full bg-brand-500 ring-4 ring-white" aria-hidden />
-                <StatusBadge status={event.new_status} label={event.new_status_label} />
-                {event.note && <p className="mt-1 text-sm text-slate-700">{event.note}</p>}
-                <p className="mt-1 text-xs text-slate-500">
-                  {event.updated_by} ({event.updated_by_role}) · {formatDate(event.created_at)}
-                </p>
-              </li>
-            ))}
+          <ol className="relative space-y-5 border-l-2 border-slate-100 pl-5">
+            {issue.timeline.map((event, i) => {
+              const latest = i === issue.timeline.length - 1
+              return (
+                <li key={event.id} className="relative">
+                  {/* The dot has the colour of the status this step moved the case to */}
+                  <span className={`absolute top-1 -left-[1.69rem] h-3.5 w-3.5 rounded-full ring-4 ${latest ? 'ring-brand-100' : 'ring-white'}`}
+                    style={{ backgroundColor: STATUS_COLORS[event.new_status] }} aria-hidden />
+                  <StatusBadge status={event.new_status} label={event.new_status_label} />
+                  {event.note && <p className={`mt-1.5 text-sm ${latest ? 'font-medium text-slate-900' : 'text-slate-700'}`}>{event.note}</p>}
+                  <p className="mt-1 text-xs text-slate-500">
+                    {event.updated_by} ({event.updated_by_role}) · {formatDate(event.created_at)}
+                  </p>
+                </li>
+              )
+            })}
           </ol>
         </section>
       </div>

@@ -1,11 +1,11 @@
-import { Loader2, UserPlus } from 'lucide-react'
+import { AtSign, Loader2, Lock, Mail, Phone, UserPlus } from 'lucide-react'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import type { RegisterData } from '../api/auth'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { AuthShell } from '../components/AuthShell'
-import { Field, FormError, primaryButton } from '../components/Form'
+import { Field, FormError, PasswordField, primaryButton } from '../components/Form'
 import { usePageTitle } from '../lib/hooks'
 
 const EMPTY: RegisterData = { username: '', email: '', password: '', first_name: '', last_name: '', phone: '' }
@@ -46,13 +46,13 @@ export function RegisterPage() {
           <Field label="First name" name="first_name" autoComplete="given-name" value={form.first_name} onChange={onChange} />
           <Field label="Last name" name="last_name" autoComplete="family-name" value={form.last_name} onChange={onChange} />
         </div>
-        <Field label="Username" name="username" autoComplete="username" required value={form.username} onChange={onChange} />
-        <Field label="Email" name="email" type="email" autoComplete="email" required value={form.email} onChange={onChange} />
-        <Field label="Phone" name="phone" type="tel" autoComplete="tel" value={form.phone} onChange={onChange}
+        <Field label="Username" name="username" autoComplete="username" required icon={AtSign} value={form.username} onChange={onChange} />
+        <Field label="Email" name="email" type="email" autoComplete="email" required icon={Mail} value={form.email} onChange={onChange} />
+        <Field label="Phone" name="phone" type="tel" autoComplete="tel" icon={Phone} value={form.phone} onChange={onChange}
           hint="Optional. Only used by authorities if they need to clarify your report." />
-        <Field label="Password" name="password" type="password" autoComplete="new-password" required minLength={8}
+        <PasswordField label="Password" name="password" autoComplete="new-password" required minLength={8} icon={Lock}
           value={form.password} onChange={onChange} hint="At least 8 characters, not too common, not only numbers." />
-        <button type="submit" disabled={submitting} className={`${primaryButton} w-full`}>
+        <button type="submit" disabled={submitting} className={`${primaryButton} w-full py-3`}>
           {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <UserPlus className="h-4 w-4" aria-hidden />}
           Create account
         </button>

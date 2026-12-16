@@ -1,6 +1,8 @@
 import { CartesianGrid, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
+import { Activity, BadgeCheck, CalendarCheck, FileText, Scale, Timer, type LucideIcon } from 'lucide-react'
 import { getAnalytics } from '../api/issues'
 import { ChartCard, ChartTooltip, RankedBars } from '../components/Charts'
+import { PageHeader } from '../components/PageHeader'
 import { ErrorBox, Loading } from '../components/States'
 import { CHART, tickStyle } from '../lib/chartTheme'
 import { useApi, usePageTitle } from '../lib/hooks'
@@ -17,13 +19,9 @@ export function AnalyticsPage() {
   if (!data) return <Loading text="Loading analytics…" />
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">Accountability analytics</h1>
-        <p className="text-sm text-slate-600">
-          How many problems are reported, how fast officials respond, and how often citizens accept their fixes.
-        </p>
-      </div>
+    <div className="rise space-y-6">
+      <PageHeader overlap eyebrow="Open data" icon={Activity} title="Accountability analytics"
+        subtitle="How many problems are reported, how fast officials respond, and how often citizens accept their fixes." />
 
       <KpiRow data={data} />
 
@@ -63,32 +61,39 @@ export function AnalyticsPage() {
 
 function KpiRow({ data }: { data: Analytics }) {
   const { totals, speed, claims } = data
-  const tiles = [
-    { label: 'Reports', value: String(totals.reported), note: `${totals.open} still open` },
-    { label: 'Verified by citizens', value: String(totals.verified), note: 'closed only after citizens confirmed' },
+  const tiles: { label: string; value: string; note: string; icon: LucideIcon; tint: string }[] = [
+    { label: 'Reports', value: String(totals.reported), note: `${totals.open} still open`, icon: FileText, tint: 'bg-slate-100 text-slate-700' },
+    { label: 'Verified by citizens', value: String(totals.verified), note: 'closed only after citizens confirmed', icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-700' },
     {
       label: 'Fix claims accepted',
       value: claims.acceptance_rate === null ? '-' : `${claims.acceptance_rate}%`,
       note: `${claims.accepted} accepted · ${claims.disputed} disputed · ${claims.pending} waiting`,
+      icon: Scale, tint: 'bg-violet-100 text-violet-700',
     },
     {
       label: 'First official response',
       value: speed.median_hours_to_first_response === null ? '-' : `${speed.median_hours_to_first_response} h`,
-      note: 'median time after a report',
+      note: 'median time after a report', icon: Timer, tint: 'bg-sky-100 text-sky-700',
     },
     {
       label: 'Report to verified fix',
       value: speed.median_days_to_verified === null ? '-' : `${speed.median_days_to_verified} days`,
-      note: 'median, for verified cases',
+      note: 'median, for verified cases', icon: CalendarCheck, tint: 'bg-amber-100 text-amber-800',
     },
   ]
   return (
-    <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-      {tiles.map((t) => (
-        <div key={t.label} className="card p-4">
-          <dt className="text-xs text-slate-500">{t.label}</dt>
-          <dd className="mt-1 text-2xl font-semibold text-slate-900">{t.value}</dd>
-          <dd className="mt-1 text-xs text-slate-500">{t.note}</dd>
+    // -mt-16: the tiles overlap the bottom of the dark header band
+    <dl className="relative -mt-16 grid grid-cols-2 gap-3 px-3 sm:-mt-20 sm:px-6 md:grid-cols-3 lg:grid-cols-5">
+      {tiles.map((t, i) => (
+        <div key={t.label} className="rise card flex flex-col gap-3 p-4" style={{ animationDelay: `${80 + i * 60}ms` }}>
+          <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${t.tint}`}>
+            <t.icon className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <dt className="text-xs font-semibold text-slate-500">{t.label}</dt>
+            <dd className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">{t.value}</dd>
+            <dd className="mt-1 text-xs text-slate-500">{t.note}</dd>
+          </div>
         </div>
       ))}
     </dl>

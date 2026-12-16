@@ -1,10 +1,10 @@
-import { Loader2, LogIn } from 'lucide-react'
+import { ArrowRight, Loader2, Lock, LogIn, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { AuthShell } from '../components/AuthShell'
-import { Field, FormError, primaryButton } from '../components/Form'
+import { Field, FormError, PasswordField, primaryButton } from '../components/Form'
 import { usePageTitle } from '../lib/hooks'
 
 export function LoginPage() {
@@ -53,11 +53,11 @@ export function LoginPage() {
     <AuthShell title="Welcome back" subtitle="Log in to report issues and verify fixes in your area.">
       <form onSubmit={handleSubmit} className="space-y-4">
         <FormError message={error} />
-        <Field label="Username" name="username" autoComplete="username" required
+        <Field label="Username" name="username" autoComplete="username" required icon={User}
           value={username} onChange={(e) => setUsername(e.target.value)} />
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required
+        <PasswordField label="Password" name="password" autoComplete="current-password" required icon={Lock}
           value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button type="submit" disabled={submitting} className={`${primaryButton} w-full`}>
+        <button type="submit" disabled={submitting} className={`${primaryButton} w-full py-3`}>
           {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <LogIn className="h-4 w-4" aria-hidden />}
           Log in
         </button>
@@ -67,23 +67,26 @@ export function LoginPage() {
       </form>
 
       {/* Demo mode: judges and testers can try each role with one click */}
-      <div className="space-y-3 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
-        <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">Try a demo account</p>
+      <div className="space-y-3">
+        <p className="flex items-center gap-3 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+          <span className="h-px flex-1 bg-slate-200" aria-hidden /> Or try a demo account <span className="h-px flex-1 bg-slate-200" aria-hidden />
+        </p>
         <div className="grid gap-2 sm:grid-cols-2">
           {DEMO_USERS.map((d) => (
             <button key={d.username} type="button" disabled={submitting} onClick={() => quickLogin(d.username)}
-              className="flex items-center gap-3 rounded-xl bg-white p-3 text-left ring-1 ring-slate-200 transition hover:ring-brand-400 disabled:opacity-60">
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${d.colours}`} aria-hidden>
+              className="group flex items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-soft hover:ring-brand-300 disabled:opacity-60">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${d.colours}`} aria-hidden>
                 {d.name.charAt(0)}
               </span>
-              <span className="leading-tight">
+              <span className="min-w-0 flex-1 leading-tight">
                 <span className="block text-sm font-semibold text-slate-900">{d.name}</span>
                 <span className="block text-xs text-slate-500">{d.role}</span>
               </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" aria-hidden />
             </button>
           ))}
         </div>
-        <p className="text-xs text-slate-500">All demo accounts use the password <code className="font-semibold">{DEMO_PASSWORD}</code>.</p>
+        <p className="text-center text-xs text-slate-500">All demo accounts use the password <code className="font-semibold text-slate-700">{DEMO_PASSWORD}</code></p>
       </div>
     </AuthShell>
   )
@@ -91,6 +94,6 @@ export function LoginPage() {
 
 const DEMO_PASSWORD = 'CivicProof@2026'
 const DEMO_USERS = [
-  { username: 'citizen1', name: 'Sita Sharma', role: 'Citizen · reported the Bharatpur pothole', colours: 'bg-brand-100 text-brand-700' },
+  { username: 'citizen1', name: 'Sita Sharma', role: 'Citizen', colours: 'bg-brand-100 text-brand-700' },
   { username: 'officer', name: 'Hari Adhikari', role: 'Authority officer', colours: 'bg-amber-100 text-amber-800' },
 ]

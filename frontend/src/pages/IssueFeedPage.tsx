@@ -5,6 +5,7 @@ import { useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router'
 import { getStats } from '../api/authority'
 import { listIssues } from '../api/issues'
+import { Contours } from '../components/Decor'
 import { inputClass } from '../components/Form'
 import { StatusBadge } from '../components/StatusBadge'
 import { Empty, ErrorBox, Loading } from '../components/States'
@@ -33,7 +34,8 @@ export function IssueFeedPage() {
       <section className="space-y-4" aria-labelledby="issues-heading">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="issues-heading" className="text-2xl font-extrabold tracking-tight text-brand-950">Public issues</h2>
+            <p className="text-xs font-bold tracking-[0.18em] text-brand-600 uppercase">The public record</p>
+            <h2 id="issues-heading" className="text-2xl font-extrabold tracking-tight text-brand-950 sm:text-3xl">Public issues</h2>
             <p className="text-sm text-slate-600">Every report, every update and every resolution claim is public.</p>
           </div>
           {!loading && !error && (
@@ -79,7 +81,10 @@ export function IssueFeedPage() {
           <Empty title="No issues found">Try different filters, or be the first to report one.</Empty>
         ) : (
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {issues.map((issue) => <li key={issue.id}><IssueCard issue={issue} /></li>)}
+            {/* Cards rise in one after another (capped, so long lists don't wait) */}
+            {issues.map((issue, i) => (
+              <li key={issue.id} className="rise" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}><IssueCard issue={issue} /></li>
+            ))}
           </ul>
         )}
       </section>
@@ -110,9 +115,13 @@ function IssueCard({ issue }: { issue: IssueSummary }) {
           <img src={issue.thumbnail} alt="" loading="lazy"
             className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 bg-linear-to-br from-slate-100 to-slate-200 text-slate-400">
-            <Icon className="h-9 w-9" aria-hidden />
-            <span className="text-xs font-medium">No photo with this report</span>
+          // No photo: the category icon on a small piece of contour map, so the card still looks intentional
+          <div className="relative flex h-full flex-col items-center justify-center gap-2 bg-linear-to-br from-brand-50 to-brand-100/70 text-brand-700">
+            <Contours className="text-brand-300/50" />
+            <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-soft ring-1 ring-brand-100 transition duration-500 group-hover:scale-110">
+              <Icon className="h-7 w-7" aria-hidden />
+            </span>
+            <span className="relative text-xs font-semibold text-brand-700/70">No photo with this report</span>
           </div>
         )}
         <div className="absolute top-3 left-3"><StatusBadge status={issue.status} label={issue.status_label} onImage /></div>

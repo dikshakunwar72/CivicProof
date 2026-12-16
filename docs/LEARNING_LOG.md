@@ -966,3 +966,44 @@ The `design-classic` tag still points at the old design, if it's ever needed.
 - **Floating controls** over the map ("16 of 16 issues", "Show all" → `flyToBounds`), zoom buttons moved bottom-right (`ZoomControl`).
 - **Header counters** (Open / Disputed / Verified), category chips, and the status legend doubling as a filter, with counts.
 - **Phones:** map first (60% of the screen height), list below; tapping an item scrolls back up to the map before flying.
+
+## Step 15d: A visual identity for every page (Himalaya + contour lines)
+
+**Goal:** every page (including login, sign-up and the 404 page) should look designed, not like a template,
+and share one recognisable style. The home hero was kept exactly as it was.
+
+**The idea:** two motifs that say "Nepal" and "public record":
+- **A Himalaya ridge** (`components/Decor.tsx` → `Ridge`): three layers of mountains (far, middle, near) with snow caps.
+  It is drawn **in code as SVG**: a list of peak points becomes a `<path>`. The snow caps are calculated from the
+  tallest peaks: a point 32% of the way down each slope, joined with a jagged edge (`lerp` = "a point between two points").
+  `preserveAspectRatio="none"` stretches it to any width; colours come from Tailwind text classes via `fill="currentColor"`.
+- **Contour lines** (`Contours`), like the elevation lines on survey maps: 11 wavy lines made with SVG `S` curves
+  (the "smooth" curve command, which keeps the bend continuous between segments). Each line has its own phase,
+  so lines bunch and spread like real terrain. `vectorEffect="non-scaling-stroke"` keeps lines thin when stretched.
+
+**New shared pieces**
+- `PageHeader`: the dark band at the top of every inner page (eyebrow, title, subtitle, right-side slot, ridge at the bottom).
+  With `overlap`, it leaves room for the next element to sit on its bottom edge (`-mt-16`): used for the stat tiles
+  (analytics), queue tiles (dashboard), the report form and the case progress card. That layering is a big part of the "premium" look.
+- `rise` animation (in `index.css`): content slides up gently on load; cards are staggered with `animationDelay`.
+  Turned off for people who chose "reduce motion" in their system settings.
+- `Field` got an optional `icon` and `trailing` slot; new `PasswordField` with a show/hide (eye) button.
+- `CompareSlider`: **before/after slider** on the proof section. Two photos are stacked; `clip-path: inset(...)` hides part
+  of the top one. The control is a real `<input type="range">` made invisible and stretched over the photos, so mouse,
+  touch, keyboard (arrow keys) and screen readers all work with no extra code.
+- `Scoreboard` in the proof section: "Authority says: It's fixed" next to "Citizens say: 1 of 2 confirmations" (with progress dots).
+  This puts the product's core idea on screen in one glance.
+
+**Per page**
+- Login / sign-up: left panel with contour lines, ridge, and a small illustration of claim → citizen verification;
+  phones get a short dark banner instead. One-click demo accounts as cards.
+- Issues: "The public record" heading; cards without a photo show the category icon on a contour pattern.
+- Case page: dark header with the report photo faded in behind (two gradient layers keep the text readable);
+  timeline dots now use each status's colour; citizen responses are tinted green/red cards.
+- Report: three numbered steps; the category dropdown became tappable tiles (hidden radio buttons + styled labels,
+  using Tailwind's `peer-checked:`); a "What happens next" side panel.
+- Dashboard: "Namaste, {name}" header; the "assigned to me" checkbox became a switch (`role="switch"`).
+- Map and analytics: same header band. 404: "This road isn't on our map".
+- Footer: the ridge rises out of it.
+
+Checked: type-check, lint and build clean; screenshots at 1400 px and 390 px, no sideways scrolling on any page.

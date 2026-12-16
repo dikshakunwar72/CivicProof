@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { ROLE_LABELS } from '../lib/labels'
+import { Contours, Ridge } from './Decor'
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3 py-2 text-sm font-semibold transition ${
@@ -125,8 +126,12 @@ export function Layout() {
 function Footer() {
   const link = 'text-sm text-brand-100/80 transition hover:text-white'
   return (
-    <footer className="mt-12 bg-brand-950 text-white">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
+    <footer className="mt-16 text-white">
+      {/* The Himalaya rises out of the footer */}
+      <Ridge className="block h-14 w-full sm:h-20" back="text-brand-200/70" snow="text-white" mid="text-brand-700/80" front="text-brand-950" />
+      <div className="relative isolate overflow-hidden bg-brand-950">
+      <Contours className="text-white/[0.04]" />
+      <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
         <div className="space-y-3">
           <span className="flex items-center gap-2 font-extrabold">
             <ShieldCheck className="h-5 w-5 text-brand-300" aria-hidden /> CivicProof
@@ -152,9 +157,10 @@ function Footer() {
           </p>
         </div>
       </div>
-      <p className="border-t border-white/10 py-4 text-center text-xs text-brand-100/60">
+      <p className="relative border-t border-white/10 py-4 text-center text-xs text-brand-100/60">
         Built for Nepal · Map data © OpenStreetMap contributors · Demo photos from Wikimedia Commons
       </p>
+      </div>
     </footer>
   )
 }
