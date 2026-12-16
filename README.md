@@ -70,15 +70,41 @@ Nobody can sign up as an official. Self sign-up always creates a citizen account
 
 ## Tech stack
 
-| Layer | Technology |
+### Frontend
+| Technology | Version | Used for |
+|---|---|---|
+| [React](https://react.dev) | 19 | Building the user interface from components |
+| [TypeScript](https://www.typescriptlang.org) | 7 | JavaScript with types, which catches mistakes before the app runs |
+| [Vite](https://vite.dev) | 8 | Development server and production build |
+| [Tailwind CSS](https://tailwindcss.com) | 4 | Styling, the light/dark theme and the responsive layout |
+| [React Router](https://reactrouter.com) | 8 | Pages and URLs (`/`, `/map`, `/issues/CP-00069`, …) |
+| [Axios](https://axios-http.com) | 1 | Calls to the backend, with automatic login-token refresh |
+| [Leaflet](https://leafletjs.com) + [React Leaflet](https://react-leaflet.js.org) | 1.9 / 5 | Interactive maps with [OpenStreetMap](https://www.openstreetmap.org) tiles |
+| [Recharts](https://recharts.org) | 3 | Charts on the analytics page |
+| [Lucide](https://lucide.dev) | 1 | Icons |
+| Plus Jakarta Sans + Noto Sans Devanagari | | Fonts for English and Nepali text (self-hosted with Fontsource) |
+| [Oxlint](https://oxc.rs) | 1 | Linter (finds code problems) |
+
+### Backend
+| Technology | Version | Used for |
+|---|---|---|
+| [Python](https://www.python.org) | 3.12+ | Programming language |
+| [Django](https://www.djangoproject.com) | 6.1 | Web framework: database models, admin panel, security |
+| [Django REST Framework](https://www.django-rest-framework.org) | 3.18 | The JSON API, permissions and rate limiting |
+| [Simple JWT](https://django-rest-framework-simplejwt.readthedocs.io) | 5.5 | Login with JSON Web Tokens |
+| [PostgreSQL](https://www.postgresql.org) + psycopg | 3.3 (driver) | Database |
+| [Cloudinary](https://cloudinary.com) | 1.48 (SDK) | Storing and serving uploaded photos |
+| [Pillow](https://python-pillow.org) | 13 | Checking that uploads really are images |
+| django-cors-headers | 4.9 | Lets the frontend (another address) call the API |
+| python-dotenv | 1.2 | Reads secret settings from the `.env` file |
+
+### Services and data
+| Service | Used for |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router |
-| Maps and charts | Leaflet + React Leaflet with OpenStreetMap tiles; Recharts |
-| Backend | Python, Django 6, Django REST Framework |
-| Authentication | JWT (`djangorestframework-simplejwt`): 30-minute access token, 7-day refresh token |
-| Database | PostgreSQL |
-| Photo storage | Cloudinary |
-| Translation | Hand-written English/Nepali dictionaries for the interface; the MyMemory API for user-written text, cached in the database |
+| [OpenStreetMap](https://www.openstreetmap.org) | Map tiles (free, no key) |
+| [MyMemory](https://mymemory.translated.net) | Translating text people write, English ⇄ Nepali (free, no key; results cached in the database) |
+| [Cloudinary](https://cloudinary.com) | Photo hosting (free account) |
+| [Wikimedia Commons](https://commons.wikimedia.org) | Openly licensed demo photos |
 
 ## Security
 
@@ -122,6 +148,27 @@ npm install
 copy .env.example .env.local     # VITE_API_URL=http://127.0.0.1:8000/api
 npm run dev                      # app at http://localhost:5173
 ```
+
+### Settings (`.env` files)
+
+The real values go in `backend/.env` and `frontend/.env.local`. Both files are ignored by Git, so secrets are never uploaded. Start from the `.env.example` templates.
+
+**backend/.env**
+
+| Setting | Meaning |
+|---|---|
+| `DJANGO_SECRET_KEY` | Django's secret key. Generate one: `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` |
+| `DJANGO_DEBUG` | `True` while developing, `False` when online |
+| `DJANGO_ALLOWED_HOSTS` | Addresses the backend answers to, e.g. `localhost,127.0.0.1` |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | PostgreSQL connection |
+| `CORS_ALLOWED_ORIGINS` | Frontend address(es) allowed to call the API, e.g. `http://localhost:5173` |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | From your Cloudinary dashboard → Settings → API Keys |
+
+**frontend/.env.local**
+
+| Setting | Meaning |
+|---|---|
+| `VITE_API_URL` | Address of the backend API, e.g. `http://127.0.0.1:8000/api`. Never put secrets here: everything in the frontend is public |
 
 ### Demo accounts
 
