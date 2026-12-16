@@ -72,7 +72,7 @@ Nobody can sign up as an official. Self sign-up always creates a citizen account
 
 | Part | Technology |
 |---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, Axios |
 | Backend | Python, Django, Django REST Framework |
 | Database | PostgreSQL |
 | Login | JWT (JSON Web Tokens) |
