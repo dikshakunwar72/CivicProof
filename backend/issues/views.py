@@ -6,6 +6,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 
 from accounts.permissions import IsAuthorityStaff
 
@@ -17,6 +19,7 @@ from .serializers import (
 from .uploads import upload_image
 from .analytics import build_analytics
 from .services import record_verification, submit_evidence
+from .translation import LANGUAGES, translate_texts
 from .workflow import can_submit_evidence, verification_block_reason
 
 MAX_PHOTOS_PER_ISSUE = 5
@@ -192,3 +195,32 @@ class DepartmentViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Department.objects.order_by('municipality', 'name')
     serializer_class = DepartmentSerializer
     pagination_class = None
+
+
+class TranslateView(APIView):
+    """
+    POST /api/translate/  {"target": "ne", "texts": ["Deep pothole near…", …]}
+    → {"translations": {"Deep pothole near…": "…गहिरो खाल्डो", …}}
+
+    Open to everyone (visitors read reports too). Limited in size, and rate-limited per
+    visitor, so it can't be used as a free general-purpose translator.
+    """
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'translate'
+    MAX_TEXTS = 60
+    MAX_LENGTH = 3000
+
+    def post(self, request):
+        target = request.data.get('target')
+        texts = request.data.get('texts')
+        if target not in LANGUAGES:
+            raise ValidationError({'target': f'Must be one of: {", ".join(LANGUAGES)}.'})
+        if not isinstance(texts, list) or not all(isinstance(t, str) for t in texts):
+            raise ValidationError({'texts': 'Must be a list of strings.'})
+        if len(texts) > self.MAX_TEXTS:
+            raise ValidationError({'texts': f'At most {self.MAX_TEXTS} texts per request.'})
+        if any(len(t) > self.MAX_LENGTH for t in texts):
+            raise ValidationError({'texts': f'Each text can be at most {self.MAX_LENGTH} characters.'})
+        texts = [t for t in texts if t.strip()]
+        return Response({'translations': translate_texts(texts, target)})

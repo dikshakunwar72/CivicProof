@@ -24,7 +24,7 @@ const position = (i: IssueSummary): [number, number] => [Number(i.latitude), Num
  * Click a list item → the map flies there and opens the case card. Hover → its pin grows.
  */
 export function MapPage() {
-  const { t, status: statusLabel, category: categoryLabel, num, ago } = useI18n()
+  const { t, status: statusLabel, category: categoryLabel, num, ago, auto } = useI18n()
   usePageTitle(t('map.title'))
   const { data: issues, error, reload } = useApi('map-issues', () => listIssues())
   const [hidden, setHidden] = useState<Status[]>([])
@@ -110,7 +110,7 @@ export function MapPage() {
             <ZoomControl position="bottomright" />
             {visible.map((issue) => (
               <Marker key={issue.id} position={position(issue)} icon={issuePin(issue.status, issue.category, hovered === issue.id)}
-                zIndexOffset={hovered === issue.id ? 1000 : 0} title={issue.title}
+                zIndexOffset={hovered === issue.id ? 1000 : 0} title={auto(issue.title)}
                 ref={(m) => { if (m) markers.current.set(issue.id, m); else markers.current.delete(issue.id) }}>
                 <Popup className="cp-popup" closeButton={false}>
                   <PopupCard issue={issue} />
@@ -166,9 +166,9 @@ export function MapPage() {
                   className="flex w-full gap-3 p-3 text-left transition hover:bg-tint/60 focus:bg-tint/60 focus:outline-none">
                   <Thumb issue={issue} />
                   <span className="min-w-0 flex-1 space-y-1">
-                    <span className="block truncate text-sm font-bold text-slate-900">{issue.title}</span>
+                    <span className="block truncate text-sm font-bold text-slate-900">{auto(issue.title)}</span>
                     <span className="flex items-center gap-1 truncate text-xs text-slate-500">
-                      <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {issue.area || t('card.locationPinned')}
+                      <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {auto(issue.area) || t('card.locationPinned')}
                     </span>
                     <span className="flex items-center justify-between gap-2">
                       <StatusBadge status={issue.status} />
@@ -221,7 +221,7 @@ function Thumb({ issue }: { issue: IssueSummary }) {
 /** The card shown when a pin is clicked. Leaflet's own CSS styles <p> and <a>, so "!" makes our classes win. */
 function PopupCard({ issue }: { issue: IssueSummary }) {
   const Icon = CATEGORY_ICONS[issue.category]
-  const { t, category } = useI18n()
+  const { t, category, auto } = useI18n()
   return (
     <div className="[&_p]:m-0!">
       {issue.thumbnail ? (
@@ -237,8 +237,8 @@ function PopupCard({ issue }: { issue: IssueSummary }) {
           <span className="font-mono text-[11px] text-slate-400">{issue.case_id}</span>
         </div>
         <p className="flex items-center gap-1.5 text-xs font-semibold text-link"><Icon className="h-3.5 w-3.5" aria-hidden /> {category(issue.category)}</p>
-        <p className="text-sm leading-snug font-bold text-slate-900">{issue.title}</p>
-        <p className="text-xs text-slate-500">{issue.area}</p>
+        <p className="text-sm leading-snug font-bold text-slate-900">{auto(issue.title)}</p>
+        <p className="text-xs text-slate-500">{auto(issue.area)}</p>
         <Link to={`/issues/${issue.case_id}`}
           className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white! hover:bg-brand-700">
           {t('map.openCase')} <ArrowRight className="h-4 w-4" aria-hidden />

@@ -165,7 +165,7 @@ function StatusActions({ issue, actions, onUpdated }: Props & { actions: Status[
 }
 
 function AssignForm({ issue, onUpdated }: Props) {
-  const { t } = useI18n()
+  const { t, auto } = useI18n()
   const departments = useApi('departments', listDepartments)
   const staff = useApi('staff', listStaff)
   const [department, setDepartment] = useState(issue.department_id?.toString() ?? '')
@@ -200,7 +200,7 @@ function AssignForm({ issue, onUpdated }: Props) {
         <select required value={department} onChange={(e) => setDepartment(e.target.value)}
           className={inputClass} aria-label={t('ap.asDepartment')} disabled={departments.loading}>
           <option value="" disabled>{departments.loading ? t('state.loading') : t('ap.asChooseDept')}</option>
-          {departments.data?.map((d) => <option key={d.id} value={d.id}>{d.municipality} · {d.name}</option>)}
+          {departments.data?.map((d) => <option key={d.id} value={d.id}>{auto(d.municipality)} · {auto(d.name)}</option>)}
         </select>
         <select value={person} onChange={(e) => setPerson(e.target.value)}
           className={inputClass} aria-label={t('ap.asStaff')} disabled={staff.loading}>

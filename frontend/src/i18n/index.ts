@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { Category, Role, Status } from '../types'
+import { autoTranslate, getContentVersion, subscribeContent } from './content'
 import { en, type MessageKey } from './en'
 import { ne } from './ne'
 
@@ -52,19 +53,20 @@ export function translate(key: MessageKey, vars?: Vars, lang: Lang = current): s
   })
 }
 
-// Sentences the SERVER writes into the timeline, matched by pattern so they can be shown in Nepali.
-// The parts people typed themselves (notes, comments, names) stay exactly as written.
-const NOTE_PATTERNS: [RegExp, (m: RegExpMatchArray, lang: Lang) => string][] = [
+// Sentences the SERVER writes into the timeline, matched by pattern so the fixed part comes from
+// the dictionary. The parts people typed (notes, comments) go through machine translation: fx().
+type Fx = (text: string) => string
+const NOTE_PATTERNS: [RegExp, (m: RegExpMatchArray, lang: Lang, fx: Fx) => string][] = [
   [/^Issue reported$/, (_, l) => translate('note.issueReported', undefined, l)],
-  [/^Completion evidence submitted: ([\s\S]*)$/, (m, l) => translate('note.evidence', { note: m[1] }, l)],
-  [/^Disputed by (\S+): ([\s\S]*)$/, (m, l) => translate('note.disputedBy', { name: m[1], comment: m[2] }, l)],
-  [/^Fix confirmed by the reporter\.\s?([\s\S]*)$/, (m, l) => `${translate('note.confirmedByReporter', undefined, l)} ${m[1]}`.trim()],
-  [/^Fix confirmed by citizens\.\s?([\s\S]*)$/, (m, l) => `${translate('note.confirmedByCitizens', undefined, l)} ${m[1]}`.trim()],
+  [/^Completion evidence submitted: ([\s\S]*)$/, (m, l, fx) => translate('note.evidence', { note: fx(m[1]) }, l)],
+  [/^Disputed by (\S+): ([\s\S]*)$/, (m, l, fx) => translate('note.disputedBy', { name: m[1], comment: fx(m[2]) }, l)],
+  [/^Fix confirmed by the reporter\.\s?([\s\S]*)$/, (m, l, fx) => `${translate('note.confirmedByReporter', undefined, l)} ${fx(m[1])}`.trim()],
+  [/^Fix confirmed by citizens\.\s?([\s\S]*)$/, (m, l, fx) => `${translate('note.confirmedByCitizens', undefined, l)} ${fx(m[1])}`.trim()],
   [/^(\S+) confirmed the fix \((\d+) of (\d+) confirmations\)\.\s?([\s\S]*)$/,
-    (m, l) => `${translate('note.progress', { name: m[1], n: Number(m[2]), needed: Number(m[3]) }, l)} ${m[4]}`.trim()],
+    (m, l, fx) => `${translate('note.progress', { name: m[1], n: Number(m[2]), needed: Number(m[3]) }, l)} ${fx(m[4])}`.trim()],
   [/^Assigned to (.+?) \((\S+)\)\.\s?([\s\S]*)$/,
-    (m, l) => `${translate('note.assignedPerson', { dept: m[1], person: m[2] }, l)} ${m[3]}`.trim()],
-  [/^Assigned to ([^.]+)\.\s?([\s\S]*)$/, (m, l) => `${translate('note.assigned', { dept: m[1] }, l)} ${m[2]}`.trim()],
+    (m, l, fx) => `${translate('note.assignedPerson', { dept: fx(m[1]), person: m[2] }, l)} ${fx(m[3])}`.trim()],
+  [/^Assigned to ([^.]+)\.\s?([\s\S]*)$/, (m, l, fx) => `${translate('note.assigned', { dept: fx(m[1]) }, l)} ${fx(m[2])}`.trim()],
 ]
 
 // The server's reasons why someone can't confirm/dispute (see backend/issues/workflow.py)
@@ -79,6 +81,8 @@ const REASONS: Record<string, MessageKey> = {
 /** Everything a component needs to show text in the chosen language. */
 export function useI18n() {
   const lang = useSyncExternalStore(subscribe, getLang)
+  // Re-render when machine translations arrive (see content.ts)
+  const contentVersion = useSyncExternalStore(subscribeContent, getContentVersion)
   const locale = LOCALES[lang]
 
   const t = useCallback((key: MessageKey, vars?: Vars) => translate(key, vars, lang), [lang])
@@ -111,14 +115,19 @@ export function useI18n() {
     },
     /** A timeline note written by the server, in the chosen language */
     note: (text: string) => {
-      if (lang === 'en') return text
+      const fx = (part: string) => autoTranslate(part, lang)
+      if (lang === 'en') return fx(text)
       for (const [pattern, render] of NOTE_PATTERNS) {
         const match = text.match(pattern)
-        if (match) return render(match, lang)
+        if (match) return render(match, lang, fx)
       }
-      return text // typed by a person: shown as written
+      return fx(text) // typed by a person: machine-translated
     },
+    /** Text a person wrote (title, description, comment), machine-translated into the chosen language */
+    auto: (text: string) => autoTranslate(text, lang),
     /** The server's "why you can't answer" message, in the chosen language */
     reason: (text: string) => (REASONS[text] ? t(REASONS[text]) : text),
-  }), [lang, locale, t])
+    // contentVersion: a new object when translations arrive, so components re-render
+    contentVersion,
+  }), [lang, locale, t, contentVersion])
 }

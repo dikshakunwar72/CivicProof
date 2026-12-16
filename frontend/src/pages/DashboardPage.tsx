@@ -21,7 +21,7 @@ const QUEUES: { id: 'new' | 'active' | 'disputed' | 'waiting' | 'closed'; status
 ]
 
 export function DashboardPage() {
-  const { t, num, category, date } = useI18n()
+  const { t, num, category, date, auto } = useI18n()
   usePageTitle(t('dash.pageTitle'))
   const { user } = useAuth()
   const [queueId, setQueueId] = useState<(typeof QUEUES)[number]['id']>('new')
@@ -95,9 +95,9 @@ export function DashboardPage() {
                     <span className="font-mono text-xs text-link">{issue.case_id}</span>
                     <StatusBadge status={issue.status} />
                   </div>
-                  <p className="font-medium text-slate-900">{issue.title}</p>
+                  <p className="font-medium text-slate-900">{auto(issue.title)}</p>
                   <p className="text-xs text-slate-500">
-                    {issue.area || '-'} · {issue.department ?? t('dash.unassigned')} · {date(issue.updated_at)}
+                    {auto(issue.area) || '-'} · {issue.department ? auto(issue.department) : t('dash.unassigned')} · {date(issue.updated_at)}
                   </p>
                 </Link>
               </li>
@@ -124,11 +124,11 @@ export function DashboardPage() {
                       <Link to={`/issues/${issue.case_id}`} className="text-link hover:underline">{issue.case_id}</Link>
                     </td>
                     <td className="px-4 py-3">
-                      <Link to={`/issues/${issue.case_id}`} className="font-medium text-slate-900 hover:underline">{issue.title}</Link>
+                      <Link to={`/issues/${issue.case_id}`} className="font-medium text-slate-900 hover:underline">{auto(issue.title)}</Link>
                       <p className="text-xs text-slate-500">{category(issue.category)}</p>
                     </td>
-                    <td className="px-4 py-3 text-slate-600">{issue.area || '-'}</td>
-                    <td className="px-4 py-3 text-slate-600">{issue.department ?? <span className="text-slate-400">{t('dash.unassigned')}</span>}</td>
+                    <td className="px-4 py-3 text-slate-600">{auto(issue.area) || '-'}</td>
+                    <td className="px-4 py-3 text-slate-600">{issue.department ? auto(issue.department) : <span className="text-slate-400">{t('dash.unassigned')}</span>}</td>
                     <td className="px-4 py-3"><StatusBadge status={issue.status} /></td>
                     <td className="px-4 py-3 text-xs whitespace-nowrap text-slate-500">{date(issue.updated_at)}</td>
                   </tr>

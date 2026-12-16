@@ -22,10 +22,10 @@ const IssueLocationMap = lazy(() =>
 export function IssueDetailPage() {
   const { caseId = '' } = useParams() // from the URL /issues/:caseId
   const { user } = useAuth()
-  const { t, category, role, date, ago, note } = useI18n()
+  const { t, category, role, date, ago, note, auto } = useI18n()
   // The key includes the user, so logging in/out re-fetches (available actions depend on who asks)
   const { data: issue, error, reload, mutate } = useApi(`${caseId}:${user?.id ?? 'anon'}`, () => getIssue(caseId))
-  usePageTitle(issue ? `${issue.case_id}: ${issue.title}` : caseId)
+  usePageTitle(issue ? `${issue.case_id}: ${auto(issue.title)}` : caseId)
   const isStaff = user?.role === 'authority' || user?.role === 'admin'
   // Facts passed by the report page, worded here: "Thank you! Your report is public as CP-00007."
   const passed = (useLocation().state as { notice?: { id: string; failed: number } } | null)?.notice
@@ -69,9 +69,9 @@ export function IssueDetailPage() {
               <CategoryIcon className="h-3.5 w-3.5" aria-hidden /> {category(issue.category)}
             </span>
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">{issue.title}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">{auto(issue.title)}</h1>
           <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-brand-100/85">
-            <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" aria-hidden /> {issue.area || t('card.locationPinned')}</span>
+            <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" aria-hidden /> {auto(issue.area) || t('card.locationPinned')}</span>
             <span className="flex items-center gap-1.5"><User className="h-4 w-4" aria-hidden /> {t('case.reportedBy', { name: issue.reporter, when: ago(issue.created_at) })}</span>
           </p>
         </div>
@@ -88,7 +88,7 @@ export function IssueDetailPage() {
         <div className="space-y-6 lg:col-span-2">
         <section className="space-y-4 card p-6">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900"><FileText className="h-5 w-5 text-link" aria-hidden /> {t('case.whatReported')}</h2>
-          <p className="whitespace-pre-line text-slate-700">{issue.description}</p>
+          <p className="whitespace-pre-line text-slate-700">{auto(issue.description)}</p>
 
           {issue.images.length > 0 && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -103,7 +103,7 @@ export function IssueDetailPage() {
               <MapPin className="mt-0.5 h-4 w-4 text-slate-400" aria-hidden />
               <div>
                 <dt className="text-slate-500">{t('case.location')}</dt>
-                <dd>{issue.area || '-'}<br />
+                <dd>{auto(issue.area) || '-'}<br />
                   <span className="font-mono text-xs text-slate-500">{issue.latitude}, {issue.longitude}</span>
                 </dd>
               </div>
@@ -119,7 +119,7 @@ export function IssueDetailPage() {
               <Building2 className="mt-0.5 h-4 w-4 text-slate-400" aria-hidden />
               <div>
                 <dt className="text-slate-500">{t('case.responsible')}</dt>
-                <dd>{issue.department ?? t('case.notAssigned')}
+                <dd>{issue.department ? auto(issue.department) : t('case.notAssigned')}
                   {issue.assigned_to && <><br /><span className="text-xs text-slate-500">{issue.assigned_to}</span></>}
                 </dd>
               </div>

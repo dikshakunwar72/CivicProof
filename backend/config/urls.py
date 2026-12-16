@@ -18,10 +18,12 @@ from django.contrib import admin
 from django.urls import include, path
 
 from issues.urls import department_router
+from issues.views import TranslateView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/auth/', include('accounts.urls')),
     path('api/issues/', include('issues.urls')),
     path('api/departments/', include(department_router.urls)),
+    path('api/translate/', TranslateView.as_view(), name='translate'),
 ]

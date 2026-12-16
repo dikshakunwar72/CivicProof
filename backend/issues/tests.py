@@ -9,7 +9,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 
-from .models import Department, Issue, IssueUpdate
+from .models import Department, Issue, IssueUpdate, Translation
 
 
 class AuthorityWorkflowTests(APITestCase):
@@ -261,3 +261,52 @@ class AnalyticsTests(APITestCase):
         self.assertIsNotNone(data['speed']['median_hours_to_first_response'])
         self.assertIsNone(data['claims']['acceptance_rate'])  # no evidence yet: no rate, not 0%
         self.assertEqual(sum(w['reported'] for w in data['weekly']), 3)
+
+
+@mock.patch('issues.translation.call_service')
+class TranslationTests(APITestCase):
+    """The real service is replaced by a fake, so these tests run offline and fast."""
+
+    def post(self, texts, target='ne'):
+        return self.client.post('/api/translate/', {'target': target, 'texts': texts}, format='json')
+
+    def test_translates_and_saves_so_each_text_is_sent_once(self, service):
+        service.return_value = 'गहिरो खाल्डो'
+        first = self.post(['Deep pothole'])
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.data['translations'], {'Deep pothole': 'गहिरो खाल्डो'})
+        self.post(['Deep pothole'])  # second time: from the database
+        service.assert_called_once_with('Deep pothole', 'en', 'ne')
+        self.assertEqual(Translation.objects.count(), 1)
+
+    def test_text_already_in_target_language_is_not_sent(self, service):
+        response = self.post(['सडकमा खाल्डो', 'CP-00012'], target='ne')
+        self.assertEqual(response.data['translations'], {'सडकमा खाल्डो': 'सडकमा खाल्डो', 'CP-00012': 'CP-00012'})
+        service.assert_not_called()
+
+    def test_nepali_to_english(self, service):
+        service.return_value = 'Pothole on the road'
+        response = self.post(['सडकमा खाल्डो'], target='en')
+        self.assertEqual(response.data['translations'], {'सडकमा खाल्डो': 'Pothole on the road'})
+        service.assert_called_once_with('सडकमा खाल्डो', 'ne', 'en')
+
+    def test_service_failure_returns_original_and_saves_nothing(self, service):
+        service.side_effect = RuntimeError('daily limit reached')
+        response = self.post(['Broken streetlight'])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['translations'], {'Broken streetlight': 'Broken streetlight'})
+        self.assertEqual(Translation.objects.count(), 0)  # so it is tried again later
+
+    def test_long_text_is_sent_in_pieces(self, service):
+        service.side_effect = lambda text, source, target: 'x'
+        long_text = ('This drain overflows every time it rains. ' * 20).strip()
+        self.post([long_text])
+        self.assertGreater(service.call_count, 1)
+        self.assertTrue(all(len(call.args[0]) <= 450 for call in service.call_args_list))
+
+    def test_rejects_bad_input(self, service):
+        self.assertEqual(self.post(['hi'], target='fr').status_code, 400)
+        self.assertEqual(self.post('not a list').status_code, 400)
+        self.assertEqual(self.post(['x'] * 61).status_code, 400)
+        self.assertEqual(self.post(['x' * 3001]).status_code, 400)
+        service.assert_not_called()

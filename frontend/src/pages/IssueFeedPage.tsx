@@ -108,7 +108,7 @@ function Chip({ active, onClick, icon: Icon, label }: { active: boolean; onClick
 
 function IssueCard({ issue }: { issue: IssueSummary }) {
   const Icon = CATEGORY_ICONS[issue.category]
-  const { t, category, date, ago } = useI18n()
+  const { t, category, date, ago, auto } = useI18n()
   return (
     <Link to={`/issues/${issue.case_id}`}
       className="group card flex h-full flex-col overflow-hidden transition duration-200 hover:-translate-y-1 hover:shadow-lift">
@@ -136,11 +136,11 @@ function IssueCard({ issue }: { issue: IssueSummary }) {
         <p className="flex items-center gap-1.5 text-xs font-semibold text-link">
           <Icon className="h-3.5 w-3.5" aria-hidden /> {category(issue.category)}
         </p>
-        <h3 className="leading-snug font-bold text-slate-900 group-hover:text-accent">{issue.title}</h3>
+        <h3 className="leading-snug font-bold text-slate-900 group-hover:text-accent">{auto(issue.title)}</h3>
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
           <span className="flex min-w-0 items-center gap-1">
             <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{issue.area || t('card.locationPinned')}</span>
+            <span className="truncate">{auto(issue.area) || t('card.locationPinned')}</span>
           </span>
           <time dateTime={issue.created_at} title={date(issue.created_at)} className="shrink-0">{ago(issue.created_at)}</time>
         </div>

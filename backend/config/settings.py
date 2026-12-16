@@ -144,6 +144,10 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ),
+    # Requests per visitor, only for views that set a throttle_scope
+    'DEFAULT_THROTTLE_RATES': {
+        'translate': '120/hour',
+    },
 }
 
 # JWT settings

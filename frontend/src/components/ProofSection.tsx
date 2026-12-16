@@ -148,7 +148,7 @@ function StatusBanner({ issue, confirmations }: { issue: IssueDetail; confirmati
 }
 
 function Responses({ verifications }: { verifications: Verification[] }) {
-  const { t, date } = useI18n()
+  const { t, date, auto } = useI18n()
   if (verifications.length === 0) return <p className="text-sm text-slate-500">{t('proof.noResponses')}</p>
   return (
     <ul className="space-y-3">
@@ -167,7 +167,7 @@ function Responses({ verifications }: { verifications: Verification[] }) {
                 <span className={`ml-2 font-semibold ${confirmed ? 'text-emerald-700' : 'text-red-700'}`}>{t(confirmed ? 'verdict.confirmed' : 'verdict.disputed')}</span>
                 <span className="ml-2 text-xs text-slate-500">{date(v.created_at)}</span>
               </p>
-              {v.comment && <p className="text-slate-700">{v.comment}</p>}
+              {v.comment && <p className="text-slate-700">{auto(v.comment)}</p>}
               {v.image_url && (
                 <div className="max-w-xs">
                   <CreditedPhoto url={v.image_url} alt={t('proof.photoFrom', { name: v.citizen })} credit={v.credit} creditUrl={v.credit_url} className="h-32" />

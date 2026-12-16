@@ -174,3 +174,22 @@ class Verification(models.Model):
 
     def __str__(self):
         return f'{self.citizen} {self.verdict} {self.evidence.issue.case_id}'
+
+
+class Translation(models.Model):
+    """
+    A machine translation of text people wrote (titles, descriptions, comments), saved so
+    each sentence is sent to the translation service only once. Looked up by a hash of the
+    original text, because a unique index on very long text columns is not allowed.
+    """
+    source_hash = models.CharField(max_length=64)  # SHA-256 of the original text
+    target = models.CharField(max_length=5)  # 'en' or 'ne'
+    source_text = models.TextField()
+    translated_text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['source_hash', 'target'], name='unique_translation')]
+
+    def __str__(self):
+        return f'{self.target}: {self.source_text[:40]}'

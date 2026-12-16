@@ -1007,3 +1007,53 @@ and share one recognisable style. The home hero was kept exactly as it was.
 - Footer: the ridge rises out of it.
 
 Checked: type-check, lint and build clean; screenshots at 1400 px and 390 px, no sideways scrolling on any page.
+
+## Step 15e: English ⇄ नेपाली and light ⇄ dark (two buttons in the header)
+
+**Goal:** people who read only Nepali or only English can use every page, and anyone can switch to a dark theme.
+Two buttons sit in the header (inside the ☰ menu on phones): **नेपाली / English** and **☾ / ☀**.
+One click switches the whole site; the choice is saved in `localStorage`, so it stays after a reload.
+
+### 1. The interface: hand-written dictionaries (no library)
+- `src/i18n/en.ts` has ~330 sentences, each with a key: `'nav.map': 'Map'`. `ne.ts` has the same keys in Nepali.
+  `ne` is typed `Record<MessageKey, string>`, so **TypeScript refuses to build if a Nepali sentence is missing**.
+- `src/i18n/index.ts` is a tiny **store**: the current language in a variable, plus a list of listeners.
+  `useI18n()` subscribes a component with React's `useSyncExternalStore`; when the language changes, every
+  component showing text re-renders. `t('feed.countMany', { n: 16 })` fills `{n}` in the sentence.
+- Statuses, categories and roles are shown **from their code** (`status('verified')`), not from the English label
+  the server sends. Same for analytics rows (they carry a `key`).
+- Dates and numbers use `Intl` with the locale `ne-NP`: Devanagari digits and month names (`२०२६ डिसेम्बर १६`, `३ दिन पहिले`).
+- Sentences the **server** writes in the timeline ("Assigned to X (Y).") are recognised with regular expressions and
+  rebuilt from the dictionary. The server's "why you can't verify" reasons are matched exactly.
+- Font: Noto Sans Devanagari (self-hosted via `@fontsource`), after Plus Jakarta Sans in `--font-sans`, so the
+  browser picks it automatically for Nepali letters. Wide letter-spacing is switched off for Nepali (`:lang(ne)`),
+  because it pulls joined Devanagari letters apart.
+
+### 2. What people write: machine translation, translated once and saved
+A dictionary can't cover report titles, descriptions, comments and notes, so these use a translation service.
+- **Backend** `issues/translation.py`: detects the language (mostly Devanagari letters → Nepali; needs a real word,
+  so case IDs like `CP-00012` are skipped), sends long text in pieces (the service takes 500 *bytes*: 450 English
+  letters but only ~150 Nepali ones, which take 3 bytes each), asks the free **MyMemory** service (no API key), and
+  saves the answer in a new **`Translation` table** (looked up by a SHA-256 hash of the text). Next time it comes from
+  our database. If the service fails, the original is shown and nothing is saved, so it is retried later.
+  Several texts are sent at the same time with a `ThreadPoolExecutor` (waiting on the network, not the CPU).
+- **Endpoint** `POST /api/translate/ {target, texts}`: open to everyone, at most 60 texts × 3,000 characters,
+  rate-limited to 120 requests per hour per visitor (`ScopedRateThrottle`), so it can't be abused as a free translator.
+- **Frontend** `src/i18n/content.ts`: `auto(text)` returns the translation if known; otherwise the original for now,
+  and the text joins a queue. After 30 ms the whole queue goes out in **one** request; when the answers arrive,
+  subscribed components re-render. Works both ways: English reports in Nepali mode, Nepali reports in English mode.
+- 6 new tests (29 in total) use a **fake service** (`mock.patch`), so they run offline: saved once and reused,
+  same-language text not sent, Nepali → English, failure shows the original, long text split, bad input rejected.
+
+### 3. Dark mode
+- Tailwind v4: `@custom-variant dark (&:where(.dark, .dark *));` makes `dark:` depend on a `dark` class on `<html>`.
+- A small script in `index.html` sets that class **before the page draws** (from the saved choice, else the system
+  setting), so there is no white flash. `src/lib/theme.ts` is a store like the language one.
+- Instead of adding `dark:` to hundreds of classes, the colours themselves change: Tailwind utilities read CSS
+  variables, so a `.dark { --color-slate-900: …; }` block re-colours every `text-slate-900` at once (the slate scale is
+  inverted). New **semantic colours** (`surface`, `tint`, `link`, `accent`, `ink`) replaced fixed ones like `bg-white`.
+- Maps: the OpenStreetMap tiles get `filter: invert(1) hue-rotate(180deg)` in dark mode.
+- Charts: the blue/orange series passed the colour-blind checks on the dark card too, so they stay; grid, axes,
+  text and hover get dark versions (`useChart()` in `lib/chartTheme.ts`).
+
+Checked: type-check, lint, build and 29 backend tests pass; screenshots in Nepali, dark, and both together.
