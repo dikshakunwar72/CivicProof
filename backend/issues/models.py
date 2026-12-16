@@ -122,3 +122,55 @@ class IssueUpdate(models.Model):
 
     def __str__(self):
         return f'{self.issue.case_id}: {self.old_status or "(new)"} → {self.new_status}'
+
+
+class ResolutionEvidence(models.Model):
+    """The authority's proof that the work is done: an "after" photo plus an explanation.
+
+    Submitting it does NOT close the case. It moves the case to "awaiting citizen
+    verification". If citizens dispute it, the authority must fix the problem again
+    and submit NEW evidence, so one issue can have several rounds of evidence.
+    """
+
+    issue = models.ForeignKey(Issue, on_delete=models.CASCADE, related_name='evidence')
+    note = models.TextField(help_text='What was done, shown publicly')
+    image_url = models.URLField(max_length=500)
+    credit = models.CharField(max_length=300, blank=True)
+    credit_url = models.URLField(max_length=500, blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        verbose_name_plural = 'resolution evidence'
+
+    def __str__(self):
+        return f'Evidence for {self.issue.case_id} ({self.created_at:%Y-%m-%d})'
+
+
+class Verification(models.Model):
+    """A citizen's answer to one round of evidence: "yes, it's fixed" or "no, it isn't"."""
+
+    class Verdict(models.TextChoices):
+        CONFIRMED = 'confirmed', 'Confirmed fixed'
+        DISPUTED = 'disputed', 'Not fixed'
+
+    evidence = models.ForeignKey(ResolutionEvidence, on_delete=models.CASCADE, related_name='verifications')
+    citizen = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='verifications')
+    verdict = models.CharField(max_length=20, choices=Verdict.choices)
+    comment = models.TextField(blank=True)
+    # Optional fresh photo from the citizen (strong proof when disputing)
+    image_url = models.URLField(max_length=500, blank=True)
+    credit = models.CharField(max_length=300, blank=True)
+    credit_url = models.URLField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        constraints = [
+            # One answer per citizen per round of evidence
+            models.UniqueConstraint(fields=['evidence', 'citizen'], name='one_verification_per_citizen_per_round'),
+        ]
+
+    def __str__(self):
+        return f'{self.citizen} {self.verdict} {self.evidence.issue.case_id}'

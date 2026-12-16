@@ -30,3 +30,12 @@ export async function getStats(filters: IssueFilters = {}): Promise<IssueStats> 
   const { data } = await api.get<IssueStats>('/issues/stats/', { params })
   return data
 }
+
+/** Completion evidence: the "after" photo plus what was done. Moves the case to awaiting verification. */
+export async function submitEvidence(caseId: string, photo: File, note: string): Promise<IssueDetail> {
+  const form = new FormData()
+  form.append('image', photo)
+  form.append('note', note)
+  const { data } = await api.post<IssueDetail>(`/issues/${caseId}/evidence/`, form)
+  return data
+}

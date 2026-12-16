@@ -3,9 +3,12 @@ from rest_framework import serializers
 
 from accounts.models import User
 
-from .models import Department, Issue, IssueImage, IssueUpdate
+from .models import Department, Issue, IssueImage, IssueUpdate, ResolutionEvidence, Verification
 from .uploads import validate_image
-from .workflow import ASSIGNABLE, NOTE_REQUIRED, allowed_status_changes, is_staff_user
+from .workflow import (
+    ASSIGNABLE, CONFIRMATIONS_NEEDED, NOTE_REQUIRED, allowed_status_changes, can_submit_evidence, is_staff_user,
+    verification_block_reason,
+)
 
 # Rough bounding box around Nepal: reject pins dropped in the ocean by mistake
 NEPAL_LAT = (26.3, 30.5)
@@ -63,6 +66,56 @@ class ImageUploadSerializer(serializers.Serializer):
     image = serializers.ImageField(validators=[validate_image])
 
 
+class EvidenceSubmitSerializer(serializers.Serializer):
+    """Body of POST /api/issues/<id>/evidence/ (multipart): the "after" photo and what was done."""
+
+    image = serializers.ImageField(validators=[validate_image])
+    note = serializers.CharField(max_length=2000)
+
+    def validate_note(self, value):
+        if len(value.strip()) < 10:
+            raise serializers.ValidationError('Describe what was done (at least 10 characters).')
+        return value.strip()
+
+
+class VerifySerializer(serializers.Serializer):
+    """Body of POST /api/issues/<id>/verify/ : a citizen's verdict, optional comment and photo."""
+
+    verdict = serializers.ChoiceField(choices=Verification.Verdict.choices)
+    comment = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    image = serializers.ImageField(required=False, validators=[validate_image])
+
+    def validate(self, data):
+        data['comment'] = data.get('comment', '').strip()
+        if data['verdict'] == Verification.Verdict.DISPUTED and not data['comment']:
+            raise serializers.ValidationError(
+                {'comment': ['Please say what is still wrong. The authority needs to know what to fix.']})
+        return data
+
+
+class VerificationSerializer(serializers.ModelSerializer):
+    verdict_label = serializers.CharField(source='get_verdict_display', read_only=True)
+    citizen = serializers.CharField(source='citizen.username', read_only=True)
+    is_reporter = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Verification
+        fields = ('id', 'verdict', 'verdict_label', 'comment', 'image_url', 'credit', 'credit_url',
+                  'citizen', 'is_reporter', 'created_at')
+
+    def get_is_reporter(self, verification):
+        return verification.citizen_id == verification.evidence.issue.reporter_id
+
+
+class ResolutionEvidenceSerializer(serializers.ModelSerializer):
+    submitted_by = serializers.CharField(source='submitted_by.username', read_only=True)
+    verifications = VerificationSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = ResolutionEvidence
+        fields = ('id', 'note', 'image_url', 'credit', 'credit_url', 'submitted_by', 'created_at', 'verifications')
+
+
 class IssueUpdateSerializer(serializers.ModelSerializer):
     """One timeline event, with human-readable labels for the frontend."""
 
@@ -106,11 +159,17 @@ class IssueDetailSerializer(IssueListSerializer):
     # What the CURRENT user may do with this issue: the frontend shows only these buttons
     available_status_changes = serializers.SerializerMethodField()
     can_assign = serializers.SerializerMethodField()
+    # Completion evidence (newest round last) and what this user may do about it
+    evidence = ResolutionEvidenceSerializer(many=True, read_only=True)
+    can_submit_evidence = serializers.SerializerMethodField()
+    verify_blocked_reason = serializers.SerializerMethodField()
+    confirmations_needed = serializers.SerializerMethodField()
 
     class Meta(IssueListSerializer.Meta):
         fields = IssueListSerializer.Meta.fields + (
             'description', 'department_id', 'assigned_to', 'assigned_to_id',
             'images', 'timeline', 'available_status_changes', 'can_assign',
+            'evidence', 'can_submit_evidence', 'verify_blocked_reason', 'confirmations_needed',
         )
 
     def _user(self):
@@ -122,6 +181,15 @@ class IssueDetailSerializer(IssueListSerializer):
 
     def get_can_assign(self, issue):
         return is_staff_user(self._user()) and issue.status in ASSIGNABLE
+
+    def get_can_submit_evidence(self, issue):
+        return can_submit_evidence(issue, self._user())
+
+    def get_verify_blocked_reason(self, issue):
+        return verification_block_reason(issue, self._user())
+
+    def get_confirmations_needed(self, issue):
+        return CONFIRMATIONS_NEEDED
 
 
 class IssueCreateSerializer(serializers.ModelSerializer):

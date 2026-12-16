@@ -3,6 +3,8 @@ import { Link, useLocation, useParams } from 'react-router'
 import { getIssue } from '../api/issues'
 import { useAuth } from '../auth/AuthContext'
 import { AuthorityPanel } from '../components/AuthorityPanel'
+import { CreditedPhoto } from '../components/CreditedPhoto'
+import { ProofSection } from '../components/ProofSection'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorBox, Loading } from '../components/States'
 import { useApi } from '../lib/hooks'
@@ -47,18 +49,7 @@ export function IssueDetailPage() {
           {issue.images.length > 0 && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {issue.images.map((img) => (
-                <figure key={img.id} className="space-y-1">
-                  <a href={img.image_url} target="_blank" rel="noreferrer">
-                    <img src={img.image_url} alt="Report photo" className="h-48 w-full rounded-md object-cover" />
-                  </a>
-                  {img.credit && (
-                    <figcaption className="text-[11px] leading-tight text-slate-500">
-                      {img.credit_url
-                        ? <a href={img.credit_url} target="_blank" rel="noreferrer" className="hover:underline">{img.credit}</a>
-                        : img.credit}
-                    </figcaption>
-                  )}
-                </figure>
+                <CreditedPhoto key={img.id} url={img.image_url} alt="Report photo" credit={img.credit} creditUrl={img.credit_url} />
               ))}
             </div>
           )}
@@ -91,6 +82,9 @@ export function IssueDetailPage() {
             </div>
           </dl>
         </section>
+
+        {/* Before/after photos and citizen verification: everyone sees this */}
+        <ProofSection issue={issue} onUpdated={mutate} />
 
         {/* Only authority staff see this; the backend enforces it anyway */}
         {isStaff && <AuthorityPanel issue={issue} onUpdated={mutate} />}

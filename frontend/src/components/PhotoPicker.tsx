@@ -14,10 +14,12 @@ interface Props {
   photos: Photo[]
   onChange: (photos: Photo[]) => void
   max?: number
+  /** Replaces the default help text under the picker */
+  hint?: string
 }
 
 /** Choose up to `max` photos, with previews and client-side checks (the backend checks again). */
-export function PhotoPicker({ photos, onChange, max = 5 }: Props) {
+export function PhotoPicker({ photos, onChange, max = 5, hint }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -63,8 +65,10 @@ export function PhotoPicker({ photos, onChange, max = 5 }: Props) {
         )}
       </div>
       {/* On phones this offers the camera as well as the gallery */}
-      <input ref={inputRef} type="file" accept={ACCEPT} multiple className="hidden" onChange={handleSelect} />
-      <p className="text-xs text-slate-500">Up to {max} photos, {MAX_MB} MB each. A clear photo helps the authority act faster.</p>
+      <input ref={inputRef} type="file" accept={ACCEPT} multiple={max > 1} className="hidden" onChange={handleSelect} />
+      <p className="text-xs text-slate-500">
+        {hint ?? `Up to ${max} photos, ${MAX_MB} MB each. A clear photo helps the authority act faster.`}
+      </p>
       {error && <p className="text-xs text-red-700">{error}</p>}
     </div>
   )

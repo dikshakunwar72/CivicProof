@@ -4,17 +4,19 @@ from django.http import Http404
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.parsers import MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from accounts.permissions import IsAuthorityStaff
 
 from .models import Department, Issue, IssueImage, IssueUpdate
 from .serializers import (
-    AssignSerializer, DepartmentSerializer, ImageUploadSerializer, IssueCreateSerializer, IssueDetailSerializer,
-    IssueImageSerializer, IssueListSerializer, StatusChangeSerializer,
+    AssignSerializer, DepartmentSerializer, EvidenceSubmitSerializer, ImageUploadSerializer, IssueCreateSerializer,
+    IssueDetailSerializer, IssueImageSerializer, IssueListSerializer, StatusChangeSerializer, VerifySerializer,
 )
 from .uploads import upload_image
+from .services import record_verification, submit_evidence
+from .workflow import can_submit_evidence, verification_block_reason
 
 MAX_PHOTOS_PER_ISSUE = 5
 
@@ -32,6 +34,8 @@ class IssueViewSet(mixins.ListModelMixin,
     POST /api/issues/CP-00042/images/    add a photo to your own report
     POST /api/issues/CP-00042/status/    authority: move the case forward  {status, note}
     POST /api/issues/CP-00042/assign/    authority: set department/person  {department, assigned_to, note}
+    POST /api/issues/CP-00042/evidence/  authority: completion photo + note -> awaiting verification
+    POST /api/issues/CP-00042/verify/    citizen: {verdict: confirmed|disputed, comment, image?}
 
     There is no generic update/delete: every change goes through an action
     that records a timeline event.
@@ -45,7 +49,8 @@ class IssueViewSet(mixins.ListModelMixin,
         return self.filter_issues(
             Issue.objects
             .select_related('reporter', 'department', 'assigned_to')
-            .prefetch_related('images', 'updates__updated_by')
+            .prefetch_related('images', 'updates__updated_by', 'evidence__submitted_by',
+                              'evidence__verifications__citizen')
         )
 
     def filter_issues(self, qs):
@@ -134,6 +139,34 @@ class IssueViewSet(mixins.ListModelMixin,
                 # Re-assignment of work already under way: record it without changing the status
                 IssueUpdate.objects.create(issue=issue, old_status=issue.status, new_status=issue.status,
                                            note=note, updated_by=request.user)
+        return self._case_page(issue)
+
+    @action(detail=True, methods=['post'], parser_classes=[MultiPartParser], permission_classes=[IsAuthorityStaff])
+    def evidence(self, request, pk=None):
+        """Authority posts proof the work is done. The case then waits for CITIZENS to confirm it."""
+        issue = self.get_object()
+        if not can_submit_evidence(issue, request.user):
+            raise ValidationError({'detail': 'Evidence can only be submitted while the work is in progress.'})
+        serializer = EvidenceSubmitSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        # Upload only after every check passed, so rejected requests leave no stray photos
+        url = upload_image(serializer.validated_data['image'], folder='evidence')
+        submit_evidence(issue, request.user, serializer.validated_data['note'], url)
+        return self._case_page(issue)
+
+    @action(detail=True, methods=['post'], parser_classes=[MultiPartParser, FormParser, JSONParser],
+            permission_classes=[permissions.IsAuthenticated])
+    def verify(self, request, pk=None):
+        """A citizen confirms the fix, or disputes it (a reason is required, a photo is welcome)."""
+        issue = self.get_object()
+        if reason := verification_block_reason(issue, request.user):
+            raise PermissionDenied(reason)
+        serializer = VerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        image = serializer.validated_data.get('image')
+        url = upload_image(image, folder='verifications') if image else ''
+        record_verification(issue, request.user, serializer.validated_data['verdict'],
+                            serializer.validated_data['comment'], url)
         return self._case_page(issue)
 
     @action(detail=False, methods=['get'])

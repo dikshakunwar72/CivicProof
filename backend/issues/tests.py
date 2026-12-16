@@ -3,6 +3,8 @@
 Django creates a separate, empty test database, runs every test, then deletes it,
 so tests never touch your real data.
 """
+from unittest import mock
+
 from rest_framework.test import APITestCase
 
 from accounts.models import User
@@ -113,3 +115,127 @@ class AuthorityWorkflowTests(APITestCase):
         r = self.client.get('/api/issues/stats/')
         self.assertEqual(r.json()['total'], 1)
         self.assertEqual(r.json()['by_status']['submitted'], 1)
+
+
+def fake_photo(name='after.png'):
+    """A real (tiny) PNG made in memory, so ImageField validation passes."""
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new('RGB', (4, 4), 'gray').save(buffer, 'PNG')
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/png')
+
+
+# Replace the real Cloudinary upload with a stand-in for every test in this class
+@mock.patch('issues.views.upload_image', return_value='https://res.cloudinary.com/demo/after.jpg')
+class EvidenceAndVerificationTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.reporter = User.objects.create_user('rep', 'rep@example.com', 'Strong-Pass-123')
+        cls.neighbour1 = User.objects.create_user('n1', 'n1@example.com', 'Strong-Pass-123')
+        cls.neighbour2 = User.objects.create_user('n2', 'n2@example.com', 'Strong-Pass-123')
+        cls.officer = User.objects.create_user('off', 'off@example.com', 'Strong-Pass-123', role=User.Role.AUTHORITY)
+
+    def setUp(self):
+        self.issue = Issue.objects.create(
+            title='Pothole', description='Deep pothole', category='road', status=Issue.Status.IN_PROGRESS,
+            latitude='27.683300', longitude='84.430000', reporter=self.reporter,
+        )
+        self.url = f'/api/issues/{self.issue.case_id}'
+
+    def submit_evidence(self, note='Pothole filled and compacted.'):
+        self.client.force_authenticate(self.officer)
+        return self.client.post(f'{self.url}/evidence/', {'image': fake_photo(), 'note': note}, format='multipart')
+
+    def respond(self, user, verdict, comment=''):
+        self.client.force_authenticate(user)
+        return self.client.post(f'{self.url}/verify/', {'verdict': verdict, 'comment': comment})
+
+    # --- evidence ------------------------------------------------------------
+
+    def test_evidence_moves_case_to_awaiting_verification(self, upload):
+        r = self.submit_evidence()
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(data['status'], 'awaiting_verification')
+        self.assertEqual(data['evidence'][0]['image_url'], 'https://res.cloudinary.com/demo/after.jpg')
+        self.assertIn('Completion evidence submitted', data['timeline'][-1]['note'])
+        upload.assert_called_once()
+
+    def test_citizen_cannot_submit_evidence(self, upload):
+        self.client.force_authenticate(self.reporter)
+        r = self.client.post(f'{self.url}/evidence/', {'image': fake_photo(), 'note': 'It is fixed, trust me'},
+                             format='multipart')
+        self.assertEqual(r.status_code, 403)
+
+    def test_evidence_only_while_in_progress(self, upload):
+        Issue.objects.filter(pk=self.issue.pk).update(status=Issue.Status.ASSIGNED)
+        self.assertEqual(self.submit_evidence().status_code, 400)
+        upload.assert_not_called()  # nothing uploaded for a rejected request
+
+    def test_evidence_needs_a_photo(self, upload):
+        self.client.force_authenticate(self.officer)
+        r = self.client.post(f'{self.url}/evidence/', {'note': 'Pothole filled and compacted.'}, format='multipart')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('image', r.json())
+
+    # --- verification ----------------------------------------------------------
+
+    def test_authority_can_never_verify(self, upload):
+        self.submit_evidence()
+        r = self.respond(self.officer, 'confirmed')
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(Issue.objects.get(pk=self.issue.pk).status, 'awaiting_verification')
+
+    def test_reporter_confirmation_verifies(self, upload):
+        self.submit_evidence()
+        r = self.respond(self.reporter, 'confirmed', 'Road is smooth now')
+        self.assertEqual(r.json()['status'], 'verified')
+
+    def test_two_other_citizens_needed(self, upload):
+        self.submit_evidence()
+        r = self.respond(self.neighbour1, 'confirmed')
+        self.assertEqual(r.json()['status'], 'awaiting_verification')
+        self.assertIn('1 of 2', r.json()['timeline'][-1]['note'])
+        r = self.respond(self.neighbour2, 'confirmed')
+        self.assertEqual(r.json()['status'], 'verified')
+
+    def test_one_answer_per_citizen_per_round(self, upload):
+        self.submit_evidence()
+        self.respond(self.neighbour1, 'confirmed')
+        r = self.respond(self.neighbour1, 'confirmed')
+        self.assertEqual(r.status_code, 403)
+
+    def test_dispute_needs_a_reason(self, upload):
+        self.submit_evidence()
+        r = self.respond(self.neighbour1, 'disputed', '')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('comment', r.json())
+
+    def test_dispute_reopens_and_new_round_starts(self, upload):
+        self.submit_evidence()
+        self.respond(self.neighbour1, 'confirmed')
+        r = self.respond(self.reporter, 'disputed', 'Pothole is back after one day of rain')
+        self.assertEqual(r.json()['status'], 'disputed')
+
+        # The authority must go back to work and post NEW evidence
+        self.client.force_authenticate(self.officer)
+        self.client.post(f'{self.url}/status/', {'status': 'in_progress', 'note': 'Re-doing with asphalt'})
+        r = self.submit_evidence('Re-surfaced with proper asphalt this time.')
+        self.assertEqual(len(r.json()['evidence']), 2)
+
+        # Everyone can answer again for the new round; the reporter's confirmation closes it
+        r = self.respond(self.reporter, 'confirmed')
+        self.assertEqual(r.json()['status'], 'verified')
+
+    def test_case_page_tells_each_user_what_they_can_do(self, upload):
+        self.submit_evidence()
+        self.client.force_authenticate(self.neighbour1)
+        self.assertIsNone(self.client.get(f'{self.url}/').json()['verify_blocked_reason'])
+        self.client.force_authenticate(self.officer)
+        self.assertIn('Only citizens', self.client.get(f'{self.url}/').json()['verify_blocked_reason'])
+        self.client.force_authenticate(None)
+        self.assertIn('Log in', self.client.get(f'{self.url}/').json()['verify_blocked_reason'])

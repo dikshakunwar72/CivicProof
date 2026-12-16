@@ -71,6 +71,34 @@ export interface TimelineEvent {
   created_at: string
 }
 
+export type Verdict = 'confirmed' | 'disputed'
+
+/** A citizen's answer to one round of completion evidence */
+export interface Verification {
+  id: number
+  verdict: Verdict
+  verdict_label: string
+  comment: string
+  image_url: string // '' when no photo was attached
+  credit: string
+  credit_url: string
+  citizen: string
+  is_reporter: boolean
+  created_at: string
+}
+
+/** The authority's proof that the work is done ("after" photo + explanation) */
+export interface ResolutionEvidence {
+  id: number
+  note: string
+  image_url: string
+  credit: string
+  credit_url: string
+  submitted_by: string
+  created_at: string
+  verifications: Verification[]
+}
+
 export interface IssueDetail extends IssueSummary {
   description: string
   department_id: number | null
@@ -81,6 +109,13 @@ export interface IssueDetail extends IssueSummary {
   /** Statuses the CURRENT user may move this issue to (computed by the backend) */
   available_status_changes: Status[]
   can_assign: boolean
+  /** Every round of evidence, oldest first (a dispute leads to a new round) */
+  evidence: ResolutionEvidence[]
+  can_submit_evidence: boolean
+  /** null = the current user may confirm/dispute now; otherwise the reason they can't */
+  verify_blocked_reason: string | null
+  /** Confirmations needed from citizens other than the reporter */
+  confirmations_needed: number
 }
 
 export interface Department {

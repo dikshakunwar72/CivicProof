@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Department, Issue, IssueImage, IssueUpdate
+from .models import Department, Issue, IssueImage, IssueUpdate, ResolutionEvidence, Verification
 
 
 @admin.register(Department)
@@ -26,6 +26,24 @@ class IssueUpdateInline(admin.TabularInline):
         return False
 
 
+class EvidenceInline(admin.StackedInline):
+    model = ResolutionEvidence
+    extra = 0
+    readonly_fields = ('submitted_by', 'created_at')
+
+
+class VerificationInline(admin.TabularInline):
+    model = Verification
+    extra = 0
+    readonly_fields = ('citizen', 'verdict', 'created_at')
+
+
+@admin.register(ResolutionEvidence)
+class ResolutionEvidenceAdmin(admin.ModelAdmin):
+    list_display = ('issue', 'submitted_by', 'created_at')
+    inlines = [VerificationInline]
+
+
 @admin.register(Issue)
 class IssueAdmin(admin.ModelAdmin):
     list_display = ('case_id', 'title', 'category', 'status', 'area', 'reporter', 'department', 'created_at')
@@ -33,4 +51,4 @@ class IssueAdmin(admin.ModelAdmin):
     search_fields = ('title', 'description', 'area')
     # Status is changed through change_status() so the timeline stays complete
     readonly_fields = ('status', 'created_at', 'updated_at')
-    inlines = [IssueImageInline, IssueUpdateInline]
+    inlines = [IssueImageInline, EvidenceInline, IssueUpdateInline]

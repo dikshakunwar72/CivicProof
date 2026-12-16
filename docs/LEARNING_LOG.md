@@ -731,3 +731,71 @@ the reports themselves are fictional demo content.
 3. a failed photo prints a warning instead of stopping the seed
 
 Result: 16 issues, **15 real photos, all with credits** ✅; 11 tests pass; build clean.
+
+---
+
+## Step 12: Completion evidence and citizen verification (the core feature)
+
+**Why this matters:** this is what makes CivicProof different. "The authority says it's fixed" and
+"citizens confirm it's fixed" are kept **separate**. Officials can post proof, but **only citizens can close a case**.
+
+### The rules (all in `backend/issues/workflow.py`)
+```
+in_progress --(authority posts evidence: photo + note)--> awaiting_verification
+awaiting_verification --(the reporter confirms)--------------> verified
+awaiting_verification --(2 other citizens confirm)-----------> verified
+awaiting_verification --(any citizen disputes, with reason)---> disputed
+disputed --(authority: "Mark work in progress")--> in_progress --> new evidence --> new round of votes
+```
+- `CONFIRMATIONS_NEEDED = 2`: the **reporter** knows the problem best, so their "yes" alone is enough. Otherwise 2 neighbours must agree.
+- A single dispute reopens the case, but it **requires a written reason** (and a fresh photo is encouraged), so the authority knows what to fix.
+- `verification_block_reason(issue, user)` returns **why** a user can't answer (not logged in / official / already answered / not waiting), or `None`.
+  The API sends this to the frontend, so the UI shows the exact reason instead of a hidden button.
+
+### New models (migration `0003`)
+- **`ResolutionEvidence`**: issue, note, image_url (+credit), submitted_by, created_at. **One issue can have several rounds**: each dispute leads to new evidence.
+- **`Verification`**: evidence (FK to the *round*), citizen, verdict (`confirmed`/`disputed`), comment, optional image_url, created_at.
+  `UniqueConstraint(evidence, citizen)` = **one answer per citizen per round**, enforced by PostgreSQL itself. Because votes belong to a round, everyone can vote again on new evidence.
+
+### New endpoints
+| Method | URL | Who | Body |
+|---|---|---|---|
+| POST | `/api/issues/CP-…/evidence/` | authority | multipart: `image` (required), `note` (≥10 chars) |
+| POST | `/api/issues/CP-…/verify/` | citizen | `verdict`, `comment` (required for dispute), `image` (optional) |
+
+- **Upload last:** the photo goes to Cloudinary only after every check passed, so rejected requests leave no stray images.
+- `parser_classes=[MultiPartParser, FormParser, JSONParser]` on `verify` accepts a form with a photo *or* plain JSON.
+- The case page (`IssueDetailSerializer`) now includes `evidence` (rounds with nested `verifications`), `can_submit_evidence`,
+  `verify_blocked_reason`, `confirmations_needed`. `prefetch_related('evidence__verifications__citizen')` keeps it to a few queries.
+
+### Service layer (`issues/services.py`)
+`submit_evidence()` and `record_verification()` hold the "what happens next" logic **once**. Both the API views and the demo seed call them,
+so demo data follows exactly the same rules as real users. Views check permissions; services record results (in `transaction.atomic()`).
+
+### Tests: 11 new (22 total) ✅
+`@mock.patch('issues.views.upload_image', return_value=...)` swaps the real Cloudinary upload for a fake one, so tests run offline and fast.
+A tiny real PNG is made in memory with Pillow so `ImageField` validation passes. Tests cover: evidence moves status; citizens can't post evidence;
+evidence only while in progress (and **nothing uploaded** when refused); photo required; **authority can never verify (403)**; reporter's
+confirmation closes the case; 2 neighbours needed otherwise; no double voting; dispute needs a reason; dispute → rework → new round → verified;
+each user is told what they can do.
+
+### Frontend
+- `types.ts`: `Verdict`, `Verification`, `ResolutionEvidence`, new `IssueDetail` fields. `api`: `submitEvidence()`, `verifyIssue()` (FormData).
+- **`ProofSection`**: "Proof of resolution": **Before** (report photo) and **After** (evidence) side by side, a status banner
+  (violet "not closed until citizens confirm: 1 of 2", red "disputed", green "citizens confirmed"), the list of citizen answers
+  (👍/👎, "reporter" tag, comment, photo), and earlier disputed rounds in a `<details>` element (built-in open/close, no JavaScript needed).
+- **`VerifyPanel`**: "Yes, it's fixed" / "No, still a problem" → comment (required for disputes) + optional photo. If blocked, it shows the backend's reason.
+- **`AuthorityPanel`**: new **evidence form** while in progress (1 photo + note). The forms are separated with `divide-y` (a line *between* items).
+- **`CreditedPhoto`**: photo + credit caption, reused by report photos, evidence and citizen photos (it was copy-pasted before).
+- `PhotoPicker` got `hint` and single-file mode (`multiple={max > 1}`).
+
+### Demo data
+Stories can now include `evidence`, `confirm` and `dispute` steps, with photos. Five more real Commons "after" photos were found and checked by eye
+(rejected: photos with faces, a race-track drain, a too-distant panorama):
+- **Kathmandu potholes** → evidence: hot-mix asphalt repair → **verified by the reporter**
+- **Biratnagar drain** → evidence: cleared drain with a new grate → **verified by 2 neighbours**
+- **Bharatpur pothole** → evidence: patched pothole → 1 neighbour confirmed, then **the reporter disputed with a photo of the hole still open** → **Disputed**
+- **Hetauda riverbank** → evidence: a riverbed cleared by a bulldozer (in Nepal) → **awaiting, 1 of 2 confirmations**
+
+**Try it:** log in as `officer` → open the Bharatpur case → "Mark work in progress" → submit evidence. Then log in as `citizen1` (the reporter) and confirm.
+Log in as `officer` on the Hetauda case: you'll see *"Officials cannot verify fixes. Only citizens can."*

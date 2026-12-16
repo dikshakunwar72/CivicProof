@@ -65,4 +65,20 @@ PHOTOS = {
         f'{_T}/d/d9/Kathmandu_-_Rest_room_on_wheels_%289081646171%29.jpg/'
         '1920px-Kathmandu_-_Rest_room_on_wheels_%289081646171%29.jpg',
         'Kathmandu_-_Rest_room_on_wheels_(9081646171).jpg', 'Sharada Prasad CS', 'CC BY 2.0'),
+
+    # --- "After" photos: authority completion evidence -------------------------
+    'asphalt_repair': _photo(
+        f'{_T}/d/d5/0118Hot-mix_asphalt_concrete_manual_pouring-paving_in_the_repair_and_maintenance_20.jpg/'
+        '1920px-0118Hot-mix_asphalt_concrete_manual_pouring-paving_in_the_repair_and_maintenance_20.jpg',
+        '0118Hot-mix_asphalt_concrete_manual_pouring-paving_in_the_repair_and_maintenance_20.jpg',
+        'Judgefloro', 'CC0'),
+    'drain_cleared': _photo(f'{_T}/b/b0/A_drainage.jpg/1920px-A_drainage.jpg',
+                            'A_drainage.jpg', 'Taoheedah', 'CC BY-SA 4.0'),
+    'riverbed_cleared': _photo(f'{_T}/f/f6/A_small_river.jpg/1920px-A_small_river.jpg',
+                               'A_small_river.jpg', 'Iceshra', 'CC BY-SA 4.0'),
+
+    # --- Citizen photo for a dispute: the hole is still there -------------------
+    'pothole_still_open': _photo(
+        f'{_T}/c/c9/169th_St_81st_Av_td_%282019-07-11%29_05.jpg/1920px-169th_St_81st_Av_td_%282019-07-11%29_05.jpg',
+        '169th_St_81st_Av_td_(2019-07-11)_05.jpg', 'Tdorante10', 'CC BY-SA 4.0'),
 }

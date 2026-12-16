@@ -1,4 +1,4 @@
-﻿"""Fill the database with realistic demo data from cities all over Nepal.
+"""Fill the database with realistic demo data from cities all over Nepal.
 
 Usage:
     python manage.py seed_demo              add demo data (skips if it already exists)
@@ -24,7 +24,8 @@ from django.utils import timezone
 
 from accounts.models import User
 from issues.demo_photos import PHOTOS
-from issues.models import Department, Issue, IssueImage, IssueUpdate
+from issues.models import Department, Issue, IssueImage, IssueUpdate, ResolutionEvidence, Verification
+from issues.services import record_verification, submit_evidence
 from issues.uploads import configure_cloudinary
 
 # Wikimedia asks automated clients to identify themselves and not hammer their servers
@@ -56,31 +57,43 @@ DEPARTMENT_FOR = {
     'waste': 'Waste Management', 'public_facility': 'Parks & Public Facilities', 'other': 'Ward Office',
 }
 
-# Each story step: (action, note, actor, hours after the previous step)
-#   action = a status, or 'assign'; actor = 'officer' | 'reporter' | 'neighbour'
+# Each story step: (action, note, actor, hours after the previous step, optional photo key)
+#   action = a status, 'assign', 'evidence' (authority's after photo), 'confirm' or 'dispute' (citizen)
+#   actor  = 'officer' | 'reporter' | 'neighbour' | 'neighbour2'
 REVIEW = ('under_review', 'Report received. Field inspection scheduled.', 'officer', 20)
 ASSIGN = ('assign', '', 'officer', 26)
 START = ('in_progress', 'Work crew mobilised; site barricaded for safety.', 'officer', 48)
-CLAIM = ('awaiting_verification', 'Repair completed. Please verify on site.', 'officer', 72)
+
+
+def evidence(note, photo):
+    return ('evidence', note, 'officer', 72, photo)
 
 ISSUES = [
     # title, description, category, city, area, days ago, photos, story
     ('Dangerous pothole near Chaubiskothi chowk',
      'A deep pothole in the middle lane. Motorbikes swerve suddenly to avoid it, especially at night.',
      'road', 'Bharatpur', 'Ward 10, Chaubiskothi', 18, ['pothole_bike', 'pothole_gravel'],
-     [REVIEW, ASSIGN, START, CLAIM,
-      ('disputed', 'Filled only on one side; a large hole is still there near the divider.', 'neighbour', 30)]),
+     [REVIEW, ASSIGN, START,
+      evidence('Pothole filled with gravel and compacted. Lane reopened.', 'pothole_patched'),
+      ('confirm', 'Looks filled from my side of the road.', 'neighbour', 10),
+      ('dispute', 'Filled only on one side; a large hole is still there near the divider.', 'reporter', 20,
+       'pothole_still_open')]),
     ('Potholes all along the Koteshwor–Tinkune stretch',
      'Several potholes have opened up after the monsoon. Traffic slows to a crawl at peak hours.',
      'road', 'Kathmandu', 'Ward 32, Koteshwor', 24, ['pothole_plastic'],
-     [REVIEW, ASSIGN, START, CLAIM, ('verified', 'Drove through today: the road is smooth now. Thank you!', 'reporter', 40)]),
+     [REVIEW, ASSIGN, START,
+      evidence('All potholes on the stretch filled with hot-mix asphalt and rolled.', 'asphalt_repair'),
+      ('confirm', 'Drove through today: the road is smooth now. Thank you!', 'reporter', 40)]),
     ('Streetlights off on Lakeside road',
      'Around eight streetlights between Barahi Chowk and Basundhara Park have been off for two weeks. Tourists and locals walk here at night.',
      'streetlight', 'Pokhara', 'Ward 6, Lakeside', 12, ['fallen_streetlight'], [REVIEW, ASSIGN, START]),
     ('Blocked drain flooding the lane after rain',
      'The drain is full of plastic waste, and water reaches the doorsteps every time it rains.',
      'drainage', 'Biratnagar', 'Ward 4, Traffic Chowk', 21, ['flood_biratnagar'],
-     [REVIEW, ASSIGN, START, CLAIM, ('verified', 'Checked after yesterday\'s rain: no flooding at all.', 'reporter', 50)]),
+     [REVIEW, ASSIGN, START,
+      evidence('Drain desilted, plastic waste removed and a new grate fixed at the inlet.', 'drain_cleared'),
+      ('confirm', 'Checked after yesterday\'s rain: no flooding at all.', 'neighbour', 30),
+      ('confirm', 'Water drains away within minutes now.', 'neighbour2', 12)]),
     ('No drinking water supply for 4 days',
      'Taps in our tole have been dry since Sunday. Many households depend on this line.',
      'water', 'Lalitpur', 'Ward 9, Kupondole', 5, ['water_buckets'], [REVIEW, ASSIGN]),
@@ -102,7 +115,10 @@ ISSUES = [
     ('Waste dumped on the riverbank',
      'Trucks are dumping waste on the riverbank. The smell reaches the nearby houses.',
      'waste', 'Hetauda', 'Ward 5, Rapti bridge', 15, ['riverbank_bagmati', 'riverbank_bishnumati'],
-     [REVIEW, ASSIGN, START, CLAIM]),
+     [REVIEW, ASSIGN, START,
+      evidence('Dumped waste removed from the riverbank with an excavator; dumping spot fenced off.',
+               'riverbed_cleared'),
+      ('confirm', 'The smell is gone and the bank is clear.', 'neighbour', 18)]),
     ('Leaking water pipe wasting water for weeks',
      'A main pipe has been leaking on the roadside for weeks. The road is always wet and slippery.',
      'water', 'Nepalgunj', 'Ward 1, Dhamboji', 1, [], []),
@@ -152,7 +168,7 @@ class Command(BaseCommand):
         for i, (title, desc, cat, city, area, days_ago, photo_keys, story) in enumerate(ISSUES):
             reporter = citizens[i % len(citizens)]
             officer = officers[i % len(officers)]
-            neighbour = citizens[(i + 1) % len(citizens)]
+            neighbours = [citizens[(i + 1) % len(citizens)], citizens[(i + 2) % len(citizens)]]
             lat, lng = CITIES[city]
             created = now - timedelta(days=days_ago, hours=rnd.randint(1, 10))
 
@@ -166,10 +182,20 @@ class Command(BaseCommand):
                 events = [(IssueUpdate.objects.create(issue=issue, old_status='', new_status=Issue.Status.SUBMITTED,
                                                       note='Issue reported', updated_by=reporter), created)]
                 when = created
-                for action, note, actor, hours in story:
+                backdate = []  # (model, pk, time) for evidence/verification rows
+                for action, note, actor, hours, *photo_key in story:
                     when = min(when + timedelta(hours=hours + rnd.randint(0, 6)), now - timedelta(minutes=5))
-                    who = {'officer': officer, 'reporter': reporter, 'neighbour': neighbour}[actor]
-                    if action == 'assign':
+                    who = {'officer': officer, 'reporter': reporter,
+                           'neighbour': neighbours[0], 'neighbour2': neighbours[1]}[actor]
+                    photo = self._photo(photo_key[0]) if photo_key and photos else {}
+                    if action == 'evidence':
+                        row, event = submit_evidence(issue, who, note, **photo)
+                        backdate.append((ResolutionEvidence, row.pk, when))
+                    elif action in ('confirm', 'dispute'):
+                        verdict = Verification.Verdict.CONFIRMED if action == 'confirm' else Verification.Verdict.DISPUTED
+                        row, event = record_verification(issue, who, verdict, note, **photo)
+                        backdate.append((Verification, row.pk, when))
+                    elif action == 'assign':
                         dept, _ = Department.objects.get_or_create(name=DEPARTMENT_FOR[cat], municipality=city)
                         issue.department, issue.assigned_to = dept, officer
                         issue.save(update_fields=['department', 'assigned_to'])
@@ -182,6 +208,8 @@ class Command(BaseCommand):
                 # Backdate everything so the timeline looks like it happened over days/weeks
                 for event, at in events:
                     IssueUpdate.objects.filter(pk=event.pk).update(created_at=at)
+                for model, pk, at in backdate:
+                    model.objects.filter(pk=pk).update(created_at=at)
                 Issue.objects.filter(pk=issue.pk).update(created_at=created, updated_at=when)
 
             if photos:
@@ -200,6 +228,13 @@ class Command(BaseCommand):
             f'  citizens:  {", ".join(u for u, _, _ in CITIZENS)}\n'
             f'  authority: {", ".join(u for u, _, _ in OFFICERS)}'
         ))
+
+    def _photo(self, key):
+        """Cloudinary URL + credit for a demo photo, as keyword arguments for the services."""
+        url = self._cloudinary_copy(key)
+        if not url:
+            return {}
+        return {'image_url': url, 'credit': PHOTOS[key]['credit'], 'credit_url': PHOTOS[key]['credit_url']}
 
     def _cloudinary_copy(self, key):
         """Copy a demo photo into our Cloudinary account once, and reuse it on later runs."""

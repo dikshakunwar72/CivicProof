@@ -1,4 +1,4 @@
-import type { Category, IssueDetail, IssueFilters, IssueImage, IssueSummary } from '../types'
+import type { Category, IssueDetail, IssueFilters, IssueImage, IssueSummary, Verdict } from '../types'
 import { api } from './client'
 
 export async function listIssues(filters: IssueFilters = {}): Promise<IssueSummary[]> {
@@ -32,5 +32,15 @@ export async function uploadIssueImage(caseId: string, file: File): Promise<Issu
   const form = new FormData()
   form.append('image', file)
   const { data } = await api.post<IssueImage>(`/issues/${caseId}/images/`, form)
+  return data
+}
+
+/** A citizen confirms or disputes the authority's fix (photo optional). */
+export async function verifyIssue(caseId: string, verdict: Verdict, comment: string, photo?: File): Promise<IssueDetail> {
+  const form = new FormData()
+  form.append('verdict', verdict)
+  form.append('comment', comment)
+  if (photo) form.append('image', photo)
+  const { data } = await api.post<IssueDetail>(`/issues/${caseId}/verify/`, form)
   return data
 }
