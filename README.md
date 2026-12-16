@@ -1,225 +1,237 @@
+<div align="center">
+
 # CivicProof
 
-**Report it. Track it. Verify it.** A public accountability platform for civic issues in Nepal.
+### Report it. Track it. Verify it.
 
-Citizens report problems such as potholes, broken streetlights, blocked drains and garbage. Officials review them, assign a department and post photo proof when the work is done. **A case only closes when citizens confirm the fix.**
+A public accountability platform for civic issues in Nepal, where **a fix only counts when citizens confirm it**.
 
-> *Authority says it's fixed* and *citizens confirm it's fixed* are kept as two separate facts. That separation is the whole idea.
+![React](https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-0F172A?style=flat&logo=tailwindcss&logoColor=38BDF8)
+![Django](https://img.shields.io/badge/Django-092E20?style=flat&logo=django&logoColor=white)
+![DRF](https://img.shields.io/badge/Django_REST_Framework-A30000?style=flat&logo=django&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white)
+![Tests](https://img.shields.io/badge/backend_tests-29_passing-2EA44F?style=flat)
 
-![Home page](docs/screenshots/home.png)
+[Features](#features) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Architecture](#architecture) · [Getting started](#getting-started)
 
----
+<img src="docs/screenshots/home.png" alt="CivicProof home page" width="900">
 
-## Why
+</div>
 
-In many places, a complaint disappears into an office and nobody can see what happened to it. When a repair is marked "done", there's no way to check. CivicProof makes every step public and time-stamped, and gives the final word to the people who live there.
+## Overview
 
-## How a case works
+When people report a pothole or a broken streetlight, the complaint often disappears into an office. If the repair is marked "done", nobody can check.
 
-```
-Submitted → Under review → Assigned → In progress → Awaiting citizen verification → Verified resolved
-                  │                                          │
-                  └→ Rejected (reason required)              └→ Disputed by citizen → back to In progress
-```
-
-1. **Report**: a citizen adds a photo, a pin on the map and a description. The case gets a public ID like `CP-00069`.
-2. **Track**: officials review, assign a department and update the status. Every action is added to a timeline that can't be edited or deleted.
-3. **Prove**: when the work is done, the authority must upload an "after" photo and a note.
-4. **Verify**: citizens compare the before/after photos and **confirm** or **dispute** the fix. The reporter's confirmation, or two confirmations from other citizens, closes the case. One dispute sends it back to the authority.
-
-Officials can never verify their own work.
+**CivicProof** turns every report into a public case with its own ID and an append-only timeline. Officials can claim a fix, but they must post photo evidence, and **the case only closes when citizens confirm it**. *"The authority says it's fixed"* and *"citizens confirm it's fixed"* are stored and shown as two separate facts.
 
 ## Features
 
-| | |
-|---|---|
-| **Public issue feed** | Search, filter by status, and category chips |
-| **Case page** | Progress bar, photos, map, public timeline, before/after comparison slider |
-| **Citizen verification** | Confirm or dispute with a comment and a fresh photo |
-| **Authority dashboard** | Work queues (needs review, active, disputed, awaiting citizens, closed) and an "only mine" switch |
-| **Live map of Nepal** | Coloured pins by status and category, linked to a list, with filters |
-| **Open analytics** | Cases by stage, weekly reported vs verified, by category and by place; median response times; how often fix claims are accepted |
-| **English ⇄ नेपाली** | One click switches the whole interface (dates and digits too). Reports, comments and notes people write are machine-translated, cached in the database and served instantly afterwards |
-| **Light / dark theme** | One click; remembered; maps and charts adapt |
-| **Responsive** | Designed for phones as well as desktops |
+- **Public issue feed**: search, status filter and category chips; every case is visible to everyone
+- **Case page**: progress tracker, photos, location map, public timeline and a before/after comparison slider
+- **Citizen verification**: confirm or dispute a fix with a comment and a fresh photo
+- **Authority dashboard**: work queues (needs review, active, disputed, awaiting citizens, closed)
+- **Live map of Nepal**: pins coloured by status, linked to a filterable list
+- **Open analytics**: cases by stage, weekly trends, median response times, and how often fix claims are accepted
+- **English ⇄ नेपाली**: the whole interface switches with one click, including dates and digits; text people write is machine-translated
+- **Light and dark themes**, and a responsive layout for phones
+
+## Screenshots
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/case.png" alt="Case page with progress and timeline"></td>
-    <td><img src="docs/screenshots/map.png" alt="Issue map of Nepal"></td>
+    <td width="50%"><img src="docs/screenshots/case.png" alt="Case page"><p align="center"><sub>Case page: progress, evidence and public timeline</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/map.png" alt="Issue map"><p align="center"><sub>Live issue map across Nepal</sub></p></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/dashboard.png" alt="Authority dashboard"></td>
-    <td><img src="docs/screenshots/analytics-dark.png" alt="Analytics in dark mode"></td>
+    <td><img src="docs/screenshots/dashboard.png" alt="Authority dashboard"><p align="center"><sub>Authority dashboard with work queues</sub></p></td>
+    <td><img src="docs/screenshots/analytics-dark.png" alt="Analytics in dark mode"><p align="center"><sub>Open analytics, dark theme</sub></p></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/home-nepali.png" alt="Home page in Nepali"></td>
-    <td align="center"><img src="docs/screenshots/phone.png" alt="Phone view" width="220"></td>
+    <td><img src="docs/screenshots/home-nepali.png" alt="Nepali interface"><p align="center"><sub>Full Nepali interface</sub></p></td>
+    <td align="center"><img src="docs/screenshots/phone.png" alt="Mobile view" width="230"><p align="center"><sub>Mobile view</sub></p></td>
   </tr>
 </table>
 
-## Roles
+## How it works
 
-| Role | How you get it | What you can do |
-|---|---|---|
-| **Citizen** | Sign up on the website | Report issues; confirm or dispute fixes |
-| **Authority staff** | Created by an administrator in `/admin` | Dashboard; review, assign, change status, submit proof of a fix |
-| **Administrator** | `python manage.py createsuperuser` | Everything above, plus managing users and departments |
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Submitted
+    Submitted --> UnderReview
+    Submitted --> Rejected
+    UnderReview --> Assigned
+    UnderReview --> Rejected: reason required
+    Assigned --> InProgress
+    InProgress --> AwaitingVerification: authority posts photo evidence
+    AwaitingVerification --> Verified: citizens confirm
+    AwaitingVerification --> Disputed: a citizen disputes
+    Disputed --> InProgress: back to work
+    Verified --> [*]
+```
 
-Nobody can sign up as an official. Self sign-up always creates a citizen account.
+| Role | Can do |
+|---|---|
+| **Citizen** (self sign-up) | Report issues; confirm or dispute fixes |
+| **Authority staff** (created by an admin) | Review, assign departments, update status, submit evidence of a fix |
+| **Administrator** | Everything above, plus managing users and departments |
+
+Officials can never verify their own work. The reporter's confirmation, or two confirmations from other citizens, closes a case. A single dispute sends it back to the authority.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U([Browser]) --> FE["React + TypeScript<br/>Vite · Tailwind CSS"]
+    FE -- "REST + JWT (Axios)" --> API["Django REST Framework"]
+    API --> DB[(PostgreSQL)]
+    API --> CL[Cloudinary<br/>photo storage]
+    API --> MT[MyMemory<br/>translation]
+    FE --> OSM[OpenStreetMap<br/>map tiles]
+```
 
 ## Tech stack
 
-| Part | Technology |
+| Area | Technologies |
 |---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS, Axios |
-| Backend | Python, Django, Django REST Framework |
-| Database | PostgreSQL |
-| Login | JWT (JSON Web Tokens) |
-| Maps | Leaflet with OpenStreetMap |
-| Charts | Recharts |
-| Photo storage | Cloudinary |
-| Translation | English/Nepali dictionaries, plus MyMemory for text people write |
+| **Frontend** | React, TypeScript, Vite, Tailwind CSS, React Router, Axios |
+| **Backend** | Python, Django, Django REST Framework |
+| **Database** | PostgreSQL |
+| **Authentication** | JWT (access and refresh tokens) |
+| **Maps and charts** | Leaflet with OpenStreetMap, Recharts |
+| **Media and translation** | Cloudinary, MyMemory |
 
-## Security
+## Engineering highlights
 
-- **Passwords are never stored.** Only salted hashes (PBKDF2-SHA256, 1.5 million rounds) are kept. Weak or common passwords are rejected.
-- **Roles are enforced by the backend**, not just hidden in the interface. Every action is checked against the case's state machine.
-- **History can't be changed.** Editing or deleting a case through the API returns `405`.
-- **Photo uploads are checked:** JPEG, PNG or WebP only, 8 MB at most, 5 photos per report.
-- **Secrets stay out of Git.** They live in `.env` files, which are ignored; only `.env.example` templates are committed.
-- **The translation endpoint is limited:** a size limit and 120 requests per hour per visitor.
+- **A state machine on the server.** Every status change is checked against allowed transitions and the user's role. The interface only shows the actions the backend permits, so the rules live in one place.
+- **An append-only audit trail.** Each action writes a time-stamped timeline entry. Cases can't be edited or deleted through the API (`405`), so history can't be rewritten.
+- **Claims kept apart from verification.** Evidence rounds and citizen verdicts are separate models. A disputed fix keeps its history, and the next attempt starts a new round.
+- **Translation that stays fast.** The interface uses typed English/Nepali dictionaries, and the build fails if a translation is missing. Text people write is machine-translated once, cached in the database, and batched into one request per page.
+- **Security by default.** Passwords are salted and hashed (PBKDF2-SHA256), permissions are role-based, uploads are validated (type, size, count), the public endpoint is rate-limited, and secrets live only in environment variables.
+- **Tested.** 29 backend tests cover the workflow, permissions, verification rules, analytics and translation; external services are mocked.
+- **Accessible.** Keyboard-operable controls, screen-reader labels, colour-blind-safe chart colours, data tables behind each chart, and support for the "reduce motion" setting.
 
-## Run it locally
+## Getting started
 
-**You need:** Python 3.12+, Node.js 20+, PostgreSQL, and a free [Cloudinary](https://cloudinary.com) account for photos.
+**Prerequisites:** Python 3.12+, Node.js 20+, PostgreSQL, and a free [Cloudinary](https://cloudinary.com) account.
 
 ```bash
 git clone https://github.com/dikshakunwar72/CivicProof.git
 cd CivicProof
 ```
 
-**Backend** (first terminal):
+**Backend**
 
 ```bash
 cd backend
 python -m venv venv
-venv\Scripts\activate            # Windows  (macOS/Linux: source venv/bin/activate)
+venv\Scripts\activate              # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env           # macOS/Linux: cp .env.example .env
-# Open .env and fill in your own values: secret key, database password, Cloudinary keys
-createdb -U postgres civicproof  # or create the database in pgAdmin
+cp .env.example .env               # then fill in your own values (see below)
+createdb -U postgres civicproof
 python manage.py migrate
-python manage.py createsuperuser
-python manage.py seed_demo       # demo users, departments, 16 issues across Nepal
-python manage.py runserver       # API at http://127.0.0.1:8000  (admin at /admin/)
+python manage.py seed_demo         # demo users, departments and 16 issues across Nepal
+python manage.py runserver         # http://127.0.0.1:8000
 ```
 
-**Frontend** (second terminal):
+**Frontend** (in a second terminal)
 
 ```bash
 cd frontend
 npm install
-copy .env.example .env.local     # VITE_API_URL=http://127.0.0.1:8000/api
-npm run dev                      # app at http://localhost:5173
+cp .env.example .env.local
+npm run dev                        # http://localhost:5173
 ```
 
-### Settings (`.env` files)
+**Demo accounts:** after `seed_demo`, sign in as `citizen1` (citizen) or `officer` (authority) with the password `CivicProof@2026`, or use the one-click buttons on the login page.
 
-The real values go in `backend/.env` and `frontend/.env.local`. Both files are ignored by Git, so secrets are never uploaded. Start from the `.env.example` templates.
+<details>
+<summary><b>Environment variables</b></summary>
 
-**backend/.env**
+<br>
 
-| Setting | Meaning |
+Real values go in `backend/.env` and `frontend/.env.local`. Both files are git-ignored; only the `.env.example` templates are committed.
+
+| Variable | Description |
 |---|---|
-| `DJANGO_SECRET_KEY` | Django's secret key. Generate one: `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` |
-| `DJANGO_DEBUG` | `True` while developing, `False` when online |
-| `DJANGO_ALLOWED_HOSTS` | Addresses the backend answers to, e.g. `localhost,127.0.0.1` |
+| `DJANGO_SECRET_KEY` | Django secret key |
+| `DJANGO_DEBUG` | `True` for development, `False` in production |
+| `DJANGO_ALLOWED_HOSTS` | Hosts the API serves, e.g. `localhost,127.0.0.1` |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | PostgreSQL connection |
-| `CORS_ALLOWED_ORIGINS` | Frontend address(es) allowed to call the API, e.g. `http://localhost:5173` |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | From your Cloudinary dashboard → Settings → API Keys |
+| `CORS_ALLOWED_ORIGINS` | Frontend origin(s) allowed to call the API |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Cloudinary credentials |
+| `VITE_API_URL` (frontend) | API base URL, e.g. `http://127.0.0.1:8000/api` |
 
-**frontend/.env.local**
+</details>
 
-| Setting | Meaning |
-|---|---|
-| `VITE_API_URL` | Address of the backend API, e.g. `http://127.0.0.1:8000/api`. Never put secrets here: everything in the frontend is public |
+<details>
+<summary><b>API reference</b></summary>
 
-### Demo accounts
-
-After `seed_demo`, every demo account uses the password **`CivicProof@2026`**.
-
-| Username | Role |
-|---|---|
-| `citizen1` … `citizen6` | Citizen |
-| `officer`, `officer2` … `officer4` | Authority staff |
-
-The login page also has one-click demo buttons.
-
-### Useful commands
-
-| Command | What it does |
-|---|---|
-| `python manage.py test` | Run the backend tests (29) |
-| `python manage.py seed_demo --reset` | Recreate the demo data |
-| `npm run build` | Production build of the frontend |
-| `npm run lint` | Lint the frontend |
-
-## API overview
+<br>
 
 All endpoints are under `/api/`.
 
-| Method | Endpoint | Who | Purpose |
+| Method | Endpoint | Access | Description |
 |---|---|---|---|
-| POST | `/auth/register/` | anyone | Create a citizen account |
-| POST | `/auth/login/` · `/auth/refresh/` | anyone | Get or refresh JWT tokens |
-| GET / PATCH | `/auth/me/` | logged in | Your profile |
-| GET | `/issues/` | anyone | Issue feed (`?status=`, `category=`, `search=`, `assigned_to=me`, …) |
-| POST | `/issues/` | logged in | Report an issue |
-| GET | `/issues/<case_id>/` | anyone | Full case: photos, timeline, evidence, verifications |
-| POST | `/issues/<id>/images/` | reporter | Upload a photo |
-| POST | `/issues/<id>/status/` · `/assign/` | authority | Change status or assign a department |
-| POST | `/issues/<id>/evidence/` | authority | Submit proof of the fix |
-| POST | `/issues/<id>/verify/` | citizen | Confirm or dispute the fix |
-| GET | `/issues/stats/` · `/issues/analytics/` | anyone | Counts and public analytics |
-| GET | `/departments/` | anyone | Departments by municipality |
-| POST | `/translate/` | anyone | Translate user-written text (English ⇄ Nepali) |
+| POST | `/auth/register/` | Public | Create a citizen account |
+| POST | `/auth/login/`, `/auth/refresh/` | Public | Obtain or refresh JWT tokens |
+| GET, PATCH | `/auth/me/` | Signed in | Current user's profile |
+| GET | `/issues/` | Public | Issue feed with filters (`status`, `category`, `search`, `assigned_to`) |
+| POST | `/issues/` | Signed in | Report an issue |
+| GET | `/issues/{case_id}/` | Public | Full case: photos, timeline, evidence, verifications |
+| POST | `/issues/{id}/images/` | Reporter | Upload a photo |
+| POST | `/issues/{id}/status/` | Authority | Change status (validated by the state machine) |
+| POST | `/issues/{id}/assign/` | Authority | Assign a department and officer |
+| POST | `/issues/{id}/evidence/` | Authority | Submit evidence that the work is done |
+| POST | `/issues/{id}/verify/` | Citizen | Confirm or dispute the fix |
+| GET | `/issues/stats/`, `/issues/analytics/` | Public | Counts and analytics |
+| GET | `/departments/` | Public | Departments by municipality |
+| POST | `/translate/` | Public (rate-limited) | Translate user-written text |
 
-## Project structure
+</details>
+
+<details>
+<summary><b>Project structure</b></summary>
+
+<br>
 
 ```
 CivicProof/
 ├── backend/
-│   ├── config/          Django settings and URLs
-│   ├── accounts/        Users, roles, sign-up and login
-│   └── issues/          Issues, timeline, evidence, verification, analytics,
-│                        translation, demo data (management/commands/seed_demo.py)
-├── frontend/
-│   └── src/
-│       ├── pages/       One file per page
-│       ├── components/  Shared UI (map pickers, proof section, charts, …)
-│       ├── i18n/        English and Nepali dictionaries, machine translation
-│       ├── api/         Calls to the backend
-│       └── lib/         Hooks, theme, labels, map helpers
-└── docs/
-    ├── LEARNING_LOG.md  How the project was built, step by step
-    └── screenshots/
+│   ├── config/        Settings and URL routing
+│   ├── accounts/      Custom user model, roles, authentication
+│   └── issues/        Issues, workflow, evidence, verification, analytics, translation
+└── frontend/src/
+    ├── pages/         Route-level pages
+    ├── components/    Reusable UI (maps, proof section, charts, forms)
+    ├── i18n/          English and Nepali dictionaries, machine translation
+    ├── api/           Typed API client
+    └── lib/           Hooks, theme, helpers
+```
+
+</details>
+
+### Running tests
+
+```bash
+cd backend && python manage.py test        # 29 tests
+cd frontend && npm run lint && npm run build
 ```
 
 ## Roadmap
 
-- Deploy online (backend on Render, frontend on Vercel)
-- Sign up and log in with a phone number as well as email
-- A form to apply for authority access, approved by an administrator
-- Notifications when a case you follow changes
-- Duplicate-report detection for nearby issues in the same category
+- [ ] Cloud deployment
+- [ ] Sign-up and login with a phone number
+- [ ] Applying for authority access, approved by an administrator
+- [ ] Notifications when a followed case changes
+- [ ] Detection of duplicate reports nearby
 
-## Credits
+## Author
 
-- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
-- Demo photos from [Wikimedia Commons](https://commons.wikimedia.org); each is credited where it appears
-- Translation of user-written text by [MyMemory](https://mymemory.translated.net)
+**[dikshakunwar72](https://github.com/dikshakunwar72)**: designed and built CivicProof end to end, from the data model and REST API to the frontend, maps, analytics and bilingual interface.
 
----
+## Acknowledgements
 
-Built for Nepal.
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors · Demo photos from [Wikimedia Commons](https://commons.wikimedia.org), credited where shown · Translation by [MyMemory](https://mymemory.translated.net)
